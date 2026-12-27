@@ -331,11 +331,14 @@ Frame Sim::step(double dt, const Input* in) {
     Vec3 q2 = p + v * 0.02;
     double curve = -v.dot(T.meanNormal(q2.x, q2.y) - nb) / 0.02;
     double kp = lerp(330, 150, A), kd = lerp(28, 21, A);
+    // Locked legs at touchdown: hardly any give, so the snow hits back all at once.
+    const bool locked = launched && A < 0.5;
+    if (locked) kp = lerp(1500, 330, 2 * A), kd = lerp(60, 28, 2 * A);
     double acc = popping ? push : kp * (wantZ - zMean) - kd * zRate;
     double fn = mass * (acc + kG * nb.z + curve);
     double cmd = clampd(fn / std::max(0.35, e.dot(nb)), 0, 1e9) / (mass * kG);
     double bend = sat((len - legMin) / (0.42 * legMax));
-    double strong = body.strength * lerp(2.1, 4.0, bend);
+    double strong = body.strength * (locked ? 9.0 : lerp(2.1, 4.0, bend));
     cmd = std::min(cmd, strong);
     force = approach(force, cmd, 0.022, h);
     if (len > legMax - 0.03) force *= sat((legMax - len) / 0.03);

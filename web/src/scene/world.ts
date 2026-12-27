@@ -1,0 +1,166 @@
+// Light, sky, weather, and the chain of effects that turns the scene into a picture.
+import * as THREE from 'three/webgpu';
+import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { LayeredShadow } from './shadows';
+import { T } from './tsl';
+
+export type Weather = 'sun' | 'late' | 'flat' | 'storm';
+export type Quality = 'high' | 'medium' | 'low';
+interface Look { sun: number; elevation: number; azimuth: number; color: string; sky: number; fog: number; fogColor: string; exposure: number; cover: number; grey: number; turbidity: number; rayleigh: number }
+/** Azimuth is measured from straight downhill, clockwise from above. */
+const LOOKS: Record<Weather, Look> = {
+  sun: { sun: 5.6, elevation: 31, azimuth: 62, color: '#fff1dc', sky: 0.42, fog: 0.000035, fogColor: '#a9c4e0', exposure: 0.47, cover: 0.34, grey: 0, turbidity: 1.6, rayleigh: 1.1 },
+  late: { sun: 4.6, elevation: 11, azimuth: 74, color: '#ffc58a', sky: 0.5, fog: 0.00012, fogColor: '#c9b6b4', exposure: 0.5, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
+  flat: { sun: 0.25, elevation: 48, azimuth: 40, color: '#eef3fa', sky: 1.0, fog: 0.0016, fogColor: '#c3ccd6', exposure: 0.52, cover: 1, grey: 1, turbidity: 8, rayleigh: 1 },
+  storm: { sun: 0.12, elevation: 50, azimuth: 40, color: '#e8eef6', sky: 0.9, fog: 0.011, fogColor: '#b4bdc8', exposure: 0.52, cover: 1, grey: 1, turbidity: 10, rayleigh: 1 },
+};
+
+export class View {
+  camera = new THREE.PerspectiveCamera(42, 1, 0.08, 16000);
+  /** What this picture is watching; the sharpest shadows follow it. */
+  focus = new THREE.Vector3();
+  constructor(public layer: number) { this.camera.layers.enable(layer); }
+}
+
+export class World {
+  renderer!: THREE.WebGPURenderer;
+  scene = new THREE.Scene();
+  sun = new THREE.DirectionalLight('#fff', 5);
+  views = [new View(1), new View(2)];
+  split = false;
+  quality: Quality = 'high';
+  weather: Weather = 'sun';
+  time = 0;
+  /** Shared with materials that move or react to light. */
+  u = { time: T.uniform(0), sunDir: T.uniform(new THREE.Vector3(0, 1, 0)), sunLight: T.uniform(new THREE.Color(1, 1, 1)), skyLight: T.uniform(new THREE.Color(1, 1, 1)), fogDensity: T.uniform(0), fogColor: T.uniform(new THREE.Color(1, 1, 1)), grey: T.uniform(0), wind: T.uniform(0.3) };
+  private sky = new SkyMesh();
+  private skyScene = new THREE.Scene();
+  private dome!: THREE.Mesh;
+  private pmrem?: THREE.PMREMGenerator;
+  private env?: THREE.RenderTarget;
+  private pipeline?: THREE.RenderPipeline;
+  private passes: any[] = [];
+  shadow!: LayeredShadow;
+
+  static async create(canvas: HTMLCanvasElement, quality: Quality) {
+    const w = new World();
+    w.quality = quality;
+    const make = (forceWebGL: boolean) => new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' });
+    const wants = new URLSearchParams(location.search).get('gl') === '2';
+    w.renderer = make(wants);
+    await w.renderer.init();
+    const r = w.renderer;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    w.sun.castShadow = true;
+    w.scene.add(w.sun, w.sun.target);
+    w.pmrem = new THREE.PMREMGenerator(r as any);
+    w.buildSky();
+    w.setQuality(quality);
+    w.setWeather('sun');
+    return w;
+  }
+  get backend() { return (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
+
+  private buildSky() {
+    // Preetham sky with clouds; washed to an even grey when it is overcast.
+    this.sky.scale.setScalar(12000);
+    this.sky.showSunDisc.value = 0;
+    this.sky.cloudScale.value = 0.00022; this.sky.cloudElevation.value = 0.55;
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, transparent: true }));
+    const m = this.dome.material as any, up = T.positionLocal.normalize().y;
+    m.colorNode = T.mix(this.u.fogColor, this.u.fogColor.mul(1.18), T.smoothstep(0.0, 0.7, up));
+    m.opacityNode = T.max(this.u.grey, T.smoothstep(0.10, -0.02, up).mul(T.clamp(this.u.fogDensity.mul(9000), 0, 0.85)));
+    this.dome.renderOrder = -1; this.sky.renderOrder = -2;
+    (this.sky.material as any).fog = false;
+    this.skyScene.add(this.sky, this.dome);
+  }
+
+  setQuality(q: Quality) {
+    this.quality = q;
+    const n = { high: [2048, 2048, 2048], medium: [2048, 1536, 1024], low: [1024, 1024, 1024] }[q];
+    this.shadow = new LayeredShadow(this.sun, [5, 34, 210], n);
+    (this.sun.shadow as any).shadowNode = this.shadow;
+    this.build();
+  }
+
+  /** The sun is placed from the hill's own direction, so it always rakes across the bumps. */
+  setWeather(kind: Weather) {
+    this.weather = kind;
+    const k = LOOKS[kind], e = THREE.MathUtils.degToRad(k.elevation), a = THREE.MathUtils.degToRad(k.azimuth);
+    // Downhill is -Z; azimuth turns toward +X, the skier's right.
+    const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+    this.u.sunDir.value.copy(dir);
+    this.sun.color.set(k.color); this.sun.intensity = k.sun;
+    this.u.sunLight.value.set(k.color).multiplyScalar(k.sun);
+    this.u.fogDensity.value = k.fog; this.u.fogColor.value.set(k.fogColor); this.u.grey.value = k.grey;
+    this.sky.sunPosition.value.copy(dir); this.sky.mieCoefficient.value = 0.005 * k.turbidity / 2; this.sky.rayleigh.value = k.rayleigh;
+    this.sky.cloudCoverage.value = k.cover; this.sky.cloudDensity.value = 0.45;
+    this.renderer.toneMappingExposure = k.exposure;
+    const dist = T.positionWorld.sub(T.cameraPosition).length(), far = T.exp(dist.mul(this.u.fogDensity).negate()).oneMinus();
+    this.scene.fogNode = T.fog(this.u.fogColor, T.clamp(far, 0, 1));
+    this.env?.dispose(); this.sky.position.set(0, 0, 0); this.dome.position.set(0, 0, 0); this.skyScene.add(this.sky, this.dome); this.skyScene.updateMatrixWorld(true);
+    this.env = this.pmrem!.fromScene(this.skyScene, 0, 1, 20000);
+    this.scene.environment = this.env.texture; this.scene.environmentIntensity = k.sky;
+    this.u.skyLight.value.set(kind === 'late' ? '#93a9d6' : k.grey > 0.5 ? k.fogColor : '#8fb4ee').multiplyScalar(k.sky);
+    this.scene.add(this.sky, this.dome);
+  }
+
+  setSplit(on: boolean) { if (on !== this.split) { this.split = on; this.build(); } }
+
+  /** Rebuilds the effect chain for one picture or two side by side. */
+  private build() {
+    this.pipeline?.dispose();
+    for (const p of this.passes) p.dispose?.();
+    this.passes = [];
+    const one = (view: View) => {
+      const half = this.split ? 2 : 1, q = this.quality, p = T.pass(this.scene, view.camera) as any;
+      const size = THREE.PassNode.prototype.setSize;
+      p.setSize = function (w: number, h: number) { size.call(this, Math.floor(w / half), h); };
+      const draw = THREE.PassNode.prototype.updateBefore, world = this;
+      p.updateBefore = function (frame: any) { world.shadow.aim(view.focus, world.u.sunDir.value); draw.call(this, frame); };
+      const outs = q === 'low' ? T.mrt({ output: T.output, velocity: T.velocity }) : T.mrt({ output: T.output, normal: T.packNormalToRGB(T.normalView), velocity: T.velocity });
+      // See-through things (spray, snowfall) leave the other layers as they were.
+      for (const k of ['normal', 'velocity']) outs.setBlendMode(k, outs.getBlendMode('output'));
+      p.setMRT(outs);
+      const depth = p.getTextureNode('depth'), color = p.getTextureNode('output');
+      let lit = color;
+      this.passes.push(p);
+      if (q !== 'low') {
+        const n = p.getTextureNode('normal'); n.value.type = THREE.UnsignedByteType;
+        const shade = ao(depth, T.sample((uv: any) => T.unpackRGBToNormal(n.sample(uv))), view.camera) as any;
+        shade.resolutionScale = 0.5; shade.radius.value = 0.35; shade.useTemporalFiltering = true;
+        this.passes.push(shade);
+        lit = T.vec4(color.rgb.mul(T.mix(1, shade.getTextureNode().r, 0.75)), color.a);
+      }
+      const steady = traa(lit, depth, p.getTextureNode('velocity'), view.camera) as any;
+      this.passes.push(steady);
+      if (q === 'low') return steady;
+      const glow = bloom(steady, 0.10, 0.5, 7) as any;
+      this.passes.push(glow);
+      return steady.add(glow);
+    };
+    let out;
+    if (this.split) {
+      const a = T.convertToTexture(one(this.views[0])), b = T.convertToTexture(one(this.views[1])), uv = T.screenUV;
+      this.passes.push(a, b);
+      out = T.select(uv.x.lessThan(0.5), a.sample(T.vec2(uv.x.mul(2), uv.y)), b.sample(T.vec2(uv.x.mul(2).sub(1), uv.y)));
+    } else out = one(this.views[0]);
+    const edge = T.screenUV.sub(0.5).length();
+    this.pipeline = new THREE.RenderPipeline(this.renderer, T.vec4(out.rgb.mul(T.mix(1, 0.86, T.smoothstep(0.45, 0.85, edge))), 1));
+  }
+
+  resize(w: number, h: number, ratio: number) {
+    this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false);
+    for (const v of this.views) { v.camera.aspect = (this.split ? w / 2 : w) / h; v.camera.updateProjectionMatrix(); }
+  }
+  render(dt: number) {
+    this.time += dt; this.u.time.value = this.time;
+    const at = this.views[0].camera.position; this.sky.position.copy(at); this.dome.position.copy(at);
+    this.pipeline!.render();
+  }
+}

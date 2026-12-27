@@ -7,7 +7,7 @@ Skeleton::Skeleton(double h) : H(h) {
   hipHalf = 0.052 * h; pelvisUp = 0.060 * h;
   spine = 0.105 * h; chest = 0.135 * h;                    // pelvis top to chest, chest to neck
   shoulderHalf = 0.112 * h; shoulderUp = 0.108 * h;        // from the chest joint
-  upperArm = 0.172 * h; forearm = 0.146 * h; neck = 0.145 * h;
+  upperArm = 0.172 * h; forearm = 0.185 * h; neck = 0.145 * h;
   pole = 0.68 * h;
 }
 
