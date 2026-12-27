@@ -14,7 +14,7 @@ let loading: Promise<PoseLandmarker> | undefined;
 /** Loads the tracker. The files are large, so this happens only when a clip is studied. */
 export function loadTracker(say: (part: number) => void): Promise<PoseLandmarker> {
   return (loading ??= (async () => {
-    const at = (f: string) => new URL(`pose/${f}`, document.baseURI).href, { PoseLandmarker } = await import('@mediapipe/tasks-vision'), r = await fetch(at('pose.task')); if (!r.ok || !r.body) throw new Error('The body tracker is not installed here. Run "npm run pose" and start again.');
+    const at = (f: string) => new URL(`pose/${f}`, document.baseURI).href, { PoseLandmarker } = await import('@mediapipe/tasks-vision'), r = await fetch(at('pose.task')); if (!r.ok || !r.body) throw new Error(r.status === 404 ? 'The body tracker is missing. In your own copy, "npm run pose" installs it.' : `The body tracker did not load (${r.status}). Reload the page and try again.`);
     const size = +(r.headers.get('content-length') ?? 30.7e6), parts: Uint8Array[] = []; let got = 0; for (const s = r.body.getReader(); ; ) { const { done, value } = await s.read(); if (done) break; parts.push(value); got += value.length; say(Math.min(1, got / size)); } const model = new Uint8Array(got); let o = 0; for (const p of parts) { model.set(p, o); o += p.length; }
     const files = { wasmLoaderPath: at('vision_wasm_internal.js'), wasmBinaryPath: at('vision_wasm_internal.wasm') }, make = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'IMAGE', numPoses: 4, minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3 });
     try { return await make('GPU'); } catch { return make('CPU'); }
