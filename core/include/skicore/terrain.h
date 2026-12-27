@@ -97,6 +97,7 @@ class Terrain {
   double jumpStart = 0, jumpKnuckle = 0, jumpEnd = 0, lipZ = 0;
   double boxZ0 = 0;         // height of the start of the box top
 
+  void measureBumps();
   void build(const TerrainSpec& s);
   // Replace the plain slope with imported heights on their own grid (row 0 at the top).
   void importHeights(const float* src, int w, int l);
@@ -106,6 +107,8 @@ class Terrain {
   double meanHeight(double x, double y) const { return sample(mean, x, y); }
   Vec3 normal(double x, double y) const { return normalOf(h, x, y); }
   Vec3 meanNormal(double x, double y) const { return normalOf(mean, x, y); }
+  /// Height and spacing of the bumps, from the settings or measured on ground shaped by hand or from a photo.
+  double bumpHeight = 0, bumpSpacing = 3.6;
   double reliefAt(double x, double y) const;
   Hit surface(double x, double y) const;
   bool onBox(double x, double y) const;

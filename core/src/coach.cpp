@@ -83,9 +83,9 @@ Technique guess(const Terrain& t, const Body& b, const SkiGear&, const Goal& g) 
       q.stance = 0.84; q.unweight = 0.14;
       break;
     case Skill::Moguls:
-      q.speed = std::max(3.2, lerp(3.8, 7.0, p) + 0.35 * (s.mogulSpacing - 3.6) - 1.4 * std::max(0.0, s.mogulHeight - 0.5));
+      q.speed = std::max(3.2, lerp(3.8, 7.0, p) + 0.35 * (t.bumpSpacing - 3.6) - 1.4 * std::max(0.0, t.bumpHeight - 0.5));
       q.completion = 48; q.skid = 1; q.skidMax = 55;
-      q.stance = clampd(0.86 - 0.17 * s.mogulHeight, 0.70, 0.88);
+      q.stance = clampd(0.86 - 0.17 * t.bumpHeight, 0.70, 0.88);
       q.absorb = 1; q.absorbLag = -0.01; q.unweight = 0.02;
       break;
     case Skill::Trees: {

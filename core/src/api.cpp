@@ -174,7 +174,7 @@ API(sk_sculpt) float* sk_sculpt() { return G.terrain.sculpt.data(); }
 API(sk_height) double sk_height(double x, double y) { return G.terrain.height(x, y); }
 API(sk_info) const double* sk_info() {
   const Terrain& t = G.terrain;
-  G.scratch = {t.x0, t.spec.cell, t.maxY(), t.jumpStart, t.jumpKnuckle, t.jumpEnd, t.lipZ, t.boxZ0, t.snow.hold, t.snow.glide, t.snow.skid, t.snow.sink};
+  G.scratch = {t.x0, t.spec.cell, t.maxY(), t.jumpStart, t.jumpKnuckle, t.jumpEnd, t.lipZ, t.boxZ0, t.snow.hold, t.snow.glide, t.snow.skid, t.snow.sink, t.bumpHeight, t.bumpSpacing};
   return G.scratch.data();
 }
 API(sk_trees) const float* sk_trees() {

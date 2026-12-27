@@ -212,7 +212,7 @@ Frame Sim::step(double dt, const Input* in) {
     if (onLine) {
       // Slower than planned, the same track needs less lean; faster needs more.
       double x = std::pow(vh / std::max(1.0, tech.speed), 2), ease = x * (1 + swing) / (1 + swing * x);
-      bool bumps = T.spec.mogulHeight > 0.05;
+      bool bumps = T.bumpHeight > 0.05;
       fLat = offset * ease / clampd(L * std::cos(phi), 0.4, 1.1) * support + (bumps ? 3.0 : 6.0) * latErr + (bumps ? 3.0 : 4.5) * latRate;
     }
     double ang = rad(tech.angulation);
@@ -260,7 +260,7 @@ Frame Sim::step(double dt, const Input* in) {
     // Late legs meet the front of the bump stiff, then fold once it has already pushed.
     bool rising = reliefAhead(0.30) > reliefAhead(-0.10) + 0.02;
     if (tech.absorbLag > 0.02 && rising) A *= 1 - 0.95 * sat((tech.absorbLag - 0.02) / 0.12);
-    const bool rough = T.spec.mogulHeight + T.spec.rollerHeight + T.spec.roughness > 0.05;
+    const bool rough = T.bumpHeight + T.spec.rollerHeight + T.spec.roughness > 0.05;
     double late = tech.absorbLag * vh;
     if (it % 4 == 0) {  // the hill ahead changes slowly, so look once per frame
       double sum = 0, wsum = 0, span = clampd(0.42 * vh, 0.8, 4.0);

@@ -32,7 +32,7 @@ export class Stage {
     return new Float32Array(out);
   }
   async setHill(hill: Hill) {
-    const { engine: e, world: w } = this; this.hill = hill; this.spec = { ...DEFAULT_SPEC, ...hill.spec }; e.setHill(hill);
+    const { engine: e, world: w } = this; this.hill = hill; e.setHill(hill); const i = e.info; /* What the coach reads. Bumps shaped by hand or taken from a photo are measured. */ this.spec = { ...DEFAULT_SPEC, ...hill.spec, mogulHeight: i.bumpHeight, mogulSpacing: i.bumpSpacing };
     const region = await Region.open((hill.place ?? HOME).region), old = [this.ground, this.land, this.forest], g = new Ground(w, e, this.spec), land = new Surround(w, region, e, hill, this.spec, g.width, g.length);
     const stand = this.stand(land, g), forest = await Forest.create(w, stand);
     for (const o of old) o?.dispose(); if (this.things) { this.things.removeFromParent(); this.things.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); }); }

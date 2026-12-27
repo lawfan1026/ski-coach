@@ -205,8 +205,9 @@ void Terrain::build(const TerrainSpec& s) {
   }
 
   // What the legs can soak up is smoothed away here. Jumps stay, since the body follows them.
-  double sigma = s.jump.on || s.box.on ? 0.35 : std::max(1.6, 0.62 * s.mogulSpacing);
-  if (s.mogulHeight <= 0 && !s.jump.on && !s.box.on) sigma = std::max(1.6, s.rollerHeight > 0 ? 0.2 * s.rollerLength : 2.0);
+  measureBumps();
+  double sigma = s.jump.on || s.box.on ? 0.35 : std::max(1.6, 0.62 * bumpSpacing);
+  if (bumpHeight <= 0 && !s.jump.on && !s.box.on) sigma = std::max(1.6, s.rollerHeight > 0 ? 0.2 * s.rollerLength : 2.0);
   sigma = std::min(sigma, 3.2);
   gaussianBlur(h, mean, nx, ny, sigma / s.cell);
   std::vector<float> ridden;
@@ -230,6 +231,35 @@ void Terrain::build(const TerrainSpec& s) {
   if (s.gates.on) {
     int side = 1;
     for (double y = 16; y < maxY() - 14; y += s.gates.spacing, side = -side) gates.push_back({side * s.gates.offset, y, side});
+  }
+}
+
+void Terrain::measureBumps() {
+  const TerrainSpec& s = spec;
+  bumpHeight = s.mogulHeight;
+  bumpSpacing = s.mogulSpacing;
+  bool shaped = !base.empty() || std::any_of(sculpt.begin(), sculpt.end(), [](float v) { return v != 0; });
+  if (bumpHeight > 0 || s.jump.on || s.box.on || s.rollerHeight > 0 || !shaped) return;
+  // Everything between ripples and rolls counts as a bump. Two rows of bumps, one shifted half a step, repeat every two spacings.
+  std::vector<float> fine, wide;
+  gaussianBlur(h, fine, nx, ny, 0.3 / s.cell);
+  gaussianBlur(h, wide, nx, ny, 2.6 / s.cell);
+  int j0 = int(10 / s.cell), j1 = ny - int(6 / s.cell), step = std::max(1, int(0.25 / s.cell));
+  auto r = [&](int i, int j) { size_t k = size_t(j) * nx + i; return double(fine[k] - wide[k]); };
+  auto together = [&](int lag) {
+    double sum = 0;
+    int n = 0;
+    for (int j = j0; j + lag < j1; j += step)
+      for (int i = nx / 6; i < nx - nx / 6; i += step, n++) sum += r(i, j) * r(i, j + lag);
+    return n ? sum / n : 0.0;
+  };
+  double power = together(0), height = 3.7 * std::sqrt(power);
+  if (height < 0.15) return;
+  bumpHeight = height;
+  double best = 0.05 * power;
+  for (double lag = 4; lag <= 13; lag += 0.25) {
+    double c = together(int(lag / s.cell));
+    if (c > best) best = c, bumpSpacing = clampd(lag / 2, 2.6, 6);
   }
 }
 

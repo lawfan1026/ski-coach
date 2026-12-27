@@ -121,11 +121,11 @@ static std::vector<Vec2> search(const Terrain& t, const Technique& q, LineKind k
   struct Node { double x, y, cost; int side, prev; };
   std::vector<std::vector<Node>> layer(1);
   double lim = t.maxX() - 2.0;
-  double drop = kind == LineKind::Bumps && t.spec.mogulHeight > 0 ? t.spec.mogulSpacing : q.turn;
+  double drop = kind == LineKind::Bumps && t.bumpHeight > 0 ? t.bumpSpacing : q.turn;
   double want = (2 / kPi) * std::tan(rad(std::min(q.completion, 68.0))) * drop;
   // In bumps the skis pivot more than they travel sideways, so the track itself is straighter.
   if (kind == LineKind::Bumps) want *= 0.5;
-  double relief = t.spec.mogulHeight > 0.05 ? t.spec.mogulHeight : 0.35;
+  double relief = t.bumpHeight > 0.05 ? t.bumpHeight : 0.35;
   for (int s = -1; s <= 1; s += 2)
     for (double x = -1.5; x <= 1.5; x += 0.5) layer[0].push_back({x, y0, 0.05 * std::fabs(x), s, -1});
   // Eyes far ahead can weigh several lines against each other; eyes on the ski tips see only the next gap.

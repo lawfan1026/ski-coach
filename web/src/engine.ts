@@ -103,8 +103,8 @@ export class Engine {
   get nx(): number { return this.x.sk_nx(); }
   get ny(): number { return this.x.sk_ny(); }
   get info() {
-    const [x0, cell, maxY, jumpStart, jumpKnuckle, jumpEnd, lipZ, boxZ0, hold, glide, skid, sink] = this.f64(this.x.sk_info(), 12);
-    return { x0, cell, maxY, jumpStart, jumpKnuckle, jumpEnd, lipZ, boxZ0, hold, glide, skid, sink };
+    const [x0, cell, maxY, jumpStart, jumpKnuckle, jumpEnd, lipZ, boxZ0, hold, glide, skid, sink, bumpHeight, bumpSpacing] = this.f64(this.x.sk_info(), 14);
+    return { x0, cell, maxY, jumpStart, jumpKnuckle, jumpEnd, lipZ, boxZ0, hold, glide, skid, sink, bumpHeight, bumpSpacing };
   }
   heights() { return this.f32(this.x.sk_heights(), this.nx * this.ny).slice(); }
   mean() { return this.f32(this.x.sk_mean(), this.nx * this.ny).slice(); }

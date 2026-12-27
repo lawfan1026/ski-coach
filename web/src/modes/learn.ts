@@ -2,7 +2,7 @@
 import { Reader, same, turns, type Cycle } from '../analysis';
 import type { App, Mode } from '../app';
 import { advise, find, outcome, type Advice, type Fact, type Step, type Work } from '../coach';
-import { SKILLS, type Goal, type Hill, type Run } from '../engine';
+import { DEFAULT_SPEC, SKILLS, type Goal, type Hill, type Run } from '../engine';
 import { SLIDERS, TOPICS, topicFor, type Topic } from '../hills';
 import { openPlace } from '../places';
 import { PLACES } from '../hills';
@@ -138,7 +138,7 @@ export class Learn implements Mode {
 
   /** Sliders that reshape the slope. The coaching is worked out again after each change. */
   private drawSlope() {
-    const s = { ...this.app.spec }, apply = (key: string, v: number) => { const spec = { ...this.app.spec, [key]: v }; if (key === 'treeSpacing' && v < 3) spec.treeSpacing = 0; const hill: Hill = { ...this.app.hill, spec }; if (key === 'treeSpacing' && hill.trees) hill.trees = undefined; if (this.app.hill.name && !this.app.hill.name.endsWith('(changed)')) hill.name = `${this.app.hill.name} (changed)`; void this.app.setHill(hill); };
+    const s = { ...DEFAULT_SPEC, ...this.app.hill.spec }, apply = (key: string, v: number) => { const spec = { ...DEFAULT_SPEC, ...this.app.hill.spec, [key]: v }; if (key === 'treeSpacing' && v < 3) spec.treeSpacing = 0; const hill: Hill = { ...this.app.hill, spec }; if (key === 'treeSpacing' && hill.trees) hill.trees = undefined; if (this.app.hill.name && !this.app.hill.name.endsWith('(changed)')) hill.name = `${this.app.hill.name} (changed)`; void this.app.setHill(hill); };
     fill(this.slope, h('section', { class: 'pad' }, h('p', { class: 'note' }, 'Change the slope and the run, the timing and the advice are worked out again.'), h('button', { type: 'button', on: { click: () => (this.app.root.querySelector('.place') as HTMLElement).click() } }, 'Choose another slope')), SLIDERS.map((g) => { const items = g.items.filter((i) => !i.when || i.when(s)); return h('section', { class: 'pad' }, h('h3', null, g.title), items.map((i) => slider({ id: `h-${i.key}`, name: i.name, min: i.min, max: i.max, step: i.step, value: s[i.key] ?? 0, show: i.show, change: (v) => apply(i.key, v) }))); }));
   }
 }
