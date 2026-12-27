@@ -25,6 +25,11 @@ export interface Mode {
 }
 export const WEATHER: [Weather, string][] = [['sun', 'Sunny'], ['late', 'Late light'], ['flat', 'Flat light'], ['storm', 'Snowing']];
 
+/** What draws the picture when the newer graphics route is missing. */
+function glName(): string {
+  try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info'), n = gl && x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return `WebGL ${n}`.trim(); } catch { return 'WebGL'; }
+}
+
 export class App {
   world!: World; stage!: Stage; engine!: Engine; solver = new Solver(); body = new BodyPanel(); rig!: Rig; layout!: Layout; hill!: Hill; level = 'black'; /** Set when the slope came with one. */ challenge?: Challenge;
   readonly view = h('main', { class: 'view', tabIndex: -1 }); readonly over = h('div', { class: 'over' }); private canvas = h('canvas', { 'aria-label': 'The ski slope' }); private left = h('aside', { class: 'side left', 'aria-label': 'Coaching' }); private right = h('aside', { class: 'side right', 'aria-label': 'Body' }); private bar = h('div', { class: 'bar-low' }); private busyBar = h('div', { class: 'busy', hidden: true }, h('i'), h('span'));
@@ -37,7 +42,7 @@ export class App {
     const w = select('weather', 'Weather', WEATHER, 'sun', (v) => this.setWeather(v as Weather)); this.weatherPick = w.querySelector('select')!; this.weatherPick.setAttribute('aria-label', 'Weather'); this.weatherPick.classList.add('sky');
     this.chip.addEventListener('click', () => openHills(this)); this.right.append(this.body.root);
     fill(this.tabs, [['coach', 'Coaching'], ['body', 'Body']].map(([k, t]) => button(t, () => this.tab(k), { 'data-k': k })));
-    fill(root, h('header', { class: 'top' }, h('h1', null, 'Ski coach'), this.nav, this.chip, this.weatherPick, button(svg(ICON.gear), () => openSettings(this), { class: 'icon plain', title: 'You and your skis', 'aria-label': 'You and your skis' })), this.left, this.view, this.right, this.bar, this.tabs);
+    fill(root, h('header', { class: 'top' }, h('h1', null, 'Ski coach'), this.nav, this.chip, this.weatherPick, /* Shows only where the page is hosted on claude.ai. */ document.createElement('claude-share'), button(svg(ICON.gear), () => openSettings(this), { class: 'icon plain', title: 'You and your skis', 'aria-label': 'You and your skis' })), this.left, this.view, this.right, this.bar, this.tabs);
     fill(this.view, this.canvas, this.over, this.cams, this.busyBar); this.tab('coach'); this.body.onLarge = (on) => { root.classList.toggle('anatomy', on); this.size(); };
   }
   private tab(k: string) { this.root.dataset.tab = k; this.tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.k === k))); this.body.refresh(); }
@@ -55,11 +60,11 @@ export class App {
   /** Guesses how much detail this computer can draw. */
   private async judge(): Promise<Quality> {
     const dpr = devicePixelRatio || 1; try {
-      const a = await (navigator as any).gpu?.requestAdapter({ powerPreference: 'high-performance' }), i = a?.info; if (!i) { this.gpu = 'WebGL'; this.ceiling = Math.min(1, dpr); return 'low'; } const v = String(i.vendor).toLowerCase(); this.gpu = [i.vendor, i.architecture, i.description].filter(Boolean).join(' ');
+      const a = await (navigator as any).gpu?.requestAdapter({ powerPreference: 'high-performance' }), i = a?.info; if (!i) { this.gpu = glName(); this.ceiling = Math.min(1, dpr); return /nvidia|geforce|radeon|amd|apple/i.test(this.gpu) ? 'medium' : 'low'; } const v = String(i.vendor).toLowerCase(); this.gpu = [i.vendor, i.architecture, i.description].filter(Boolean).join(' ');
       if (v.includes('nvidia') || v.includes('amd') || v.includes('apple')) { this.ceiling = Math.min(1.5, dpr); return 'high'; } this.ceiling = Math.min(1, dpr); return 'medium';
     } catch { this.ceiling = Math.min(1, dpr); return 'low'; }
   }
-  get weak() { return /intel|webgl|swiftshader|llvmpipe/i.test(this.gpu); }
+  get weak() { return !/nvidia|geforce|radeon|amd|apple/i.test(this.gpu); }
 
   async go(id: string) {
     const m = this.modes.find((x) => x.id === id)!; if (this.mode === m) return; this.mode?.leave(); if (this.mode && this.rig.angle === 'eyes') this.rig.set('follow'); if (this.body.large) this.body.root.querySelector<HTMLButtonElement>('.tools > button')?.click(); this.mode = m; fill(this.over); this.nav.querySelectorAll('button').forEach((b) => (b.dataset.k === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));

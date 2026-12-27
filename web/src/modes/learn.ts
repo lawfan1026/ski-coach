@@ -43,16 +43,21 @@ export class Learn implements Mode {
 
   async enter() { fill(this.app.over, this.cut, this.tags, this.now, this.aids); this.app.body.onWho = () => this.changed(); this.app.body.onSeek = (f) => { this.play(false); this.seek(f); }; this.applyAids(); this.drawCoach(); this.drawSlope(); await this.hillChanged(); }
   leave() { this.asking?.abort(); this.app.body.setSpan(null); this.app.stage.setRuns(['fix'], [], settings.gear); }
-  /** Keeps the topic when the new slope allows it, and otherwise picks what the slope is best for. */
+  get lesson() { return { topic: this.topic.id, fault: this.fault }; }
+  /** Opens a lesson on the slope that is already there. */
+  async open(topic?: string, fault?: string | null) { if (topic && TOPICS.some((t) => t.id === topic)) this.setTopic(topic); if (fault !== undefined) this.fault = fault; this.slopeName = ''; this.drawCoach(); await this.hillChanged(); }
+  private slopeName = '';
+  /** A different slope is coached for what it is best for. The same slope with a change keeps the topic while the slope still allows it. */
   async hillChanged() {
+    const name = this.app.hill.name.replace(' (changed)', ''), fresh = this.slopeName !== '' && this.slopeName !== name; this.slopeName = name;
     const s = this.app.spec, k = this.topic.goal.skill, ok = k === 'jump' || k === 'spin' ? s.jump : k === 'box' ? s.box : k === 'gates' ? s.gates : k === 'moguls' ? s.mogulHeight > 0.12 : k === 'trees' ? s.treeSpacing >= 3 : !s.jump && !s.box;
-    if (!ok) this.setTopic(topicFor(s)); this.drawSlope(); await this.solve();
+    if (!ok || fresh) this.setTopic(topicFor(s)); this.drawSlope(); await this.solve();
   }
   private setTopic(id: string) { this.topic = TOPICS.find((t) => t.id === id)!; this.pace = this.topic.goal.pace; if (!this.fault || !this.topic.first.includes(this.fault)) this.fault = this.topic.first[0]; }
   /** Moves to a topic and to the slope it is best learned on. */
   async pickTopic(id: string, fault?: string | null) {
     this.setTopic(id); if (fault !== undefined) this.fault = fault; this.was = []; this.drawCoach(); const s = this.app.spec, place = PLACES.find((p) => p.id === this.topic.hill)!, fits = topicFor(s) === id || (this.app.hill.name === place.name); if (fits) return this.solve();
-    await this.app.setHill(await openPlace(place.id), { level: place.level, weather: place.weather });
+    const hill = await openPlace(place.id); this.slopeName = hill.name.replace(' (changed)', ''); await this.app.setHill(hill, { level: place.level, weather: place.weather });
   }
   /** Works out both runs. With `keep`, the right way stays and only the mistake changes. */
   private async solve(keep = false) {

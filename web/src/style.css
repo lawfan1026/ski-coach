@@ -250,7 +250,7 @@ kbd { font: 600 14px/1 var(--text); border: 1px solid var(--line); border-bottom
 .over button, .over input, .over .card { pointer-events: auto; }
 .touch { position: absolute; left: 0; right: 0; bottom: 10px; display: none; justify-content: center; gap: 8px; }
 .touch button { min-height: 52px; min-width: 76px; background: rgb(10 20 17 / .62); color: #fff; border-color: transparent; touch-action: none; user-select: none; }
-@media (pointer: coarse) { .touch { display: flex; } .hud .read { bottom: 74px; } }
+@media (pointer: coarse) { .touch { display: flex; } .hud .read { bottom: 74px; } button { min-height: 44px; } button.icon { width: 44px; } }
 [data-mode='ride'] .side.left { overflow-y: auto; }
 .view:focus-visible { outline: none; }
 .tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
@@ -279,3 +279,10 @@ dialog.wide { width: min(860px, 96vw); }
 @media (max-width: 980px) { #app[data-mode='video'] { grid-template-columns: minmax(0, 1fr); } #app[data-mode='video'] .right { visibility: visible; } }
 #app.anatomy .aids, #app.anatomy .cams { display: none; }
 .deck { display: grid; gap: 10px; }
+
+claude-share { --claude-height: 38px; --claude-radius: 5px; --claude-color: var(--ink); --claude-font-family: var(--text); flex: none; }
+@media (max-height: 760px) and (min-width: 561px) {
+  .cams, .aids { top: calc(50% - 14px); } .cams button, .aids button { min-height: 30px; font-size: 13px; padding: 0 9px; }
+  .now { padding: 6px 14px 8px; bottom: 8px; } .now b { font-size: 20px; } .now span { font-size: 14px; } .now i { font-size: 13px; margin-top: 1px; }
+}
+@media (max-height: 480px) { .cams { top: 52px; translate: none; grid-auto-flow: column; } .now span { display: none; } }
