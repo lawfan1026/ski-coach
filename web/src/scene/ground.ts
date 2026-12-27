@@ -93,12 +93,12 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   const { noise, white, lines } = noises(), m = new THREE.MeshStandardNodeMaterial() as any, u = world.u;
   const n = (scale: number, turn = 0) => { const c = Math.cos(turn), k = Math.sin(turn), p = T.vec2(xy.x.mul(c).sub(xy.y.mul(k)), xy.x.mul(k).add(xy.y.mul(c))); return T.texture(noise, p.div(scale)); };
   const soft = T.clamp(s.powder.mul(3).add(s.crud.mul(0.6)), 0, 1), big = n(23, 0.4), mid = n(6.1, 1.1), fine = n(1.35, 2.0), grain = n(0.24, 0.7);
-  const un = (t: any) => t.rg.mul(2).sub(1);
+  const un = (t: any) => t.rg.mul(2).sub(1), drift = un(T.texture(noise, xy.div(90)).level(5));
   // Wind and chop at each size, stronger where the snow is soft or cut up.
-  let slope = un(mid).mul(T.mix(0.035, 0.10, soft).add(s.crud.mul(0.16))).add(un(fine).mul(T.mix(0.05, 0.05, soft).add(s.crud.mul(0.24)).add(s.hard.mul(0.03)))).add(un(grain).mul(T.mix(0.075, 0.05, soft))).add(un(big).mul(s.crud.mul(0.10).add(s.powder.mul(0.25)).add(0.022)));
+  let slope = un(mid).mul(T.mix(0.16, 0.50, soft).add(s.crud.mul(0.80))).add(un(fine).mul(T.mix(0.20, 0.22, soft).add(s.crud.mul(1.0)).add(s.hard.mul(0.10)))).add(un(grain).mul(T.mix(0.20, 0.15, soft))).add(un(big).mul(s.crud.mul(0.45).add(s.powder.mul(0.9)).add(0.10)));
   // Lines left by everyone who skied here before; they are pressed smooth, so they also catch the light.
-  const old = T.texture(lines, xy.add(un(big).mul(1.6)).div(T.vec2(24, 48))), older = T.texture(lines, xy.add(un(mid).mul(0.7)).mul(T.vec2(-1, 1)).div(T.vec2(29, 61)).add(0.37)), worn = s.skied.mul(T.smoothstep(0.25, 0.65, big.a.mul(0.6).add(0.25)));
-  slope = slope.add(old.rg.mul(2).sub(1).mul(1.5).add(older.rg.mul(2).sub(1).mul(1.0)).mul(worn));
+  const old = T.texture(lines, xy.add(drift.mul(3)).div(T.vec2(24, 48))), older = T.texture(lines, xy.sub(drift.mul(3)).mul(T.vec2(-1, 1)).div(T.vec2(29, 61)).add(0.37)), worn = s.skied.mul(T.smoothstep(0.25, 0.65, big.a.mul(0.6).add(0.25)));
+  slope = slope.add(old.rg.mul(2).sub(1).mul(2.6).add(older.rg.mul(2).sub(1).mul(1.9)).mul(worn));
   // Groomer ridges run down the hill; they fade before they would shimmer.
   const pitch = 0.05, w = T.fwidth(xy.x).div(pitch), lane = T.fract(xy.x.div(5.6).add(0.31)), seam = T.smoothstep(0.012, 0.0, lane.sub(0.5).abs());
   const ridge = T.cos(xy.x.div(pitch).mul(Math.PI * 2)).mul(T.smoothstep(0.55, 0.12, w)).mul(s.groomed).mul(T.mix(0.7, 1, mid.a)).mul(T.smoothstep(0.22, 0.05, relief.abs()));
@@ -116,9 +116,9 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   // Ice shows where snow has been scraped away: steep faces, troughs, and the path of skidding skis.
   const bare = T.smoothstep(0.35, 0.75, mid.b.mul(0.55).add(big.b.mul(0.35)).add(T.smoothstep(0.05, -0.25, relief).mul(s.bumps).mul(0.5)).add(polish.mul(0.25)));
   const ice = T.clamp(T.smoothstep(0.62, 1.0, s.hard).mul(T.mix(0.35, 1, bare)).add(s.hard.mul(s.bumps).mul(bare).mul(0.35)), 0, 1).mul(soft.oneMinus());
-  const deep = T.clamp(cut.mul(s.depth.mul(7)).mul(0.5), 0, 0.6), low = T.smoothstep(0.02, -0.35, relief).mul(0.22);
+  const deep = T.clamp(cut.mul(s.depth.mul(4).add(0.26)), 0, 0.6), low = T.smoothstep(0.02, -0.35, relief).mul(0.22);
   const swath = T.smoothstep(0.49, 0.51, T.fract(xy.x.div(11.2))).sub(0.5).mul(0.016).mul(s.groomed);
-  let albedo = T.mix(T.vec3(0.905, 0.925, 0.955), T.vec3(0.62, 0.76, 0.86), ice.mul(0.75)).mul(T.mix(1, 0.965, fine.b)).add(swath);
+  let albedo = T.mix(T.vec3(0.905, 0.925, 0.955), T.vec3(0.62, 0.76, 0.86), ice.mul(0.75)).mul(T.mix(0.955, 1.02, fine.b.mul(0.5).add(mid.b.mul(0.5)))).add(swath);
   albedo = albedo.mul(T.mix(1, 0.93, old.b.max(older.b.mul(0.6)).mul(worn))).mul(T.mix(T.vec3(1), T.vec3(0.70, 0.82, 0.97), deep.add(low))).mul(T.mix(1, 1.03, lump));
   m.colorNode = albedo;
   m.roughnessNode = T.clamp(T.mix(T.float(0.82), T.mix(0.42, 0.20, grain.b), ice).sub(polish.mul(0.16).mul(s.hard)).sub(s.wet.mul(0.25)), 0.12, 1);
@@ -142,7 +142,7 @@ export class Ground {
   /** Height above the hill's own flat plane, slope, and height above the smoothed hill. */
   private map: THREE.DataTexture;
   private spot = [T.uniform(new THREE.Vector2()), T.uniform(new THREE.Vector2())];
-  private half: number;
+  private half: number; private fineness: number;
   readonly width: number; readonly length: number; readonly slope: number; readonly top: number;
 
   constructor(private world: World, e: Engine, public spec: Num) {
@@ -159,7 +159,7 @@ export class Ground {
     const s = this.snow, moguls = Math.min(1, spec.mogulHeight * 2);
     s.hard.value = spec.hardness; s.powder.value = spec.powder; s.crud.value = Math.max(spec.crud, Math.min(0.5, spec.roughness * 4)); s.bumps.value = moguls; s.wet.value = spec.wet; s.skied.value = spec.powder > 0.08 ? 0 : spec.treeSpacing > 0 ? 0.6 : 0.45 + spec.crud * 0.6;
     s.groomed.value = Math.max(0, 1 - spec.powder * 14 - spec.crud * 3 - moguls * 4 - spec.roughness * 8 - (spec.treeSpacing > 0 ? 1 : 0) - Math.max(0, spec.hardness - 0.8) * 3);
-    s.depth.value = 0.012 + 0.05 * (1 - spec.hardness) ** 2 + 0.55 * spec.powder + 0.05 * spec.crud;
+    s.depth.value = 0.018 + 0.08 * (1 - spec.hardness) ** 2 + 0.55 * spec.powder + 0.05 * spec.crud;
     // Broad mesh in strips, so what is off screen is skipped.
     const rows = 64;
     this.half = world.quality === 'high' ? 7 : 5;
@@ -174,7 +174,7 @@ export class Ground {
       mats.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = moguls > 0 || spec.jump > 0 || spec.rollerHeight > 0; this.group.add(o); });
     }
     // Close-up patch: fine enough for a ski to leave a trench.
-    const N = world.quality === 'high' ? 380 : world.quality === 'medium' ? 240 : 140, g = new THREE.PlaneGeometry(2, 2, N, N);
+    const N = (this.fineness = world.quality === 'high' ? 380 : world.quality === 'medium' ? 240 : 140), g = new THREE.PlaneGeometry(2, 2, N, N);
     fine.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.frustumCulled = false; this.group.add(o); });
   }
   private uv(xy: any) { return T.vec2(xy.x.add(this.width / 2).div(this.width).mul(1 - 1 / this.map.image.width).add(0.5 / this.map.image.width), xy.y.div(this.length).mul(1 - 1 / this.map.image.height).add(0.5 / this.map.image.height)); }
@@ -200,7 +200,7 @@ export class Ground {
   /** Pictures drawn on the card are stored top down in WebGPU and bottom up in WebGL. */
   private up(y: any) { return (this.world.renderer.backend as any).isWebGPUBackend ? T.float(0.5).sub(y) : y.add(0.5); }
   update(run: number[], x: number[], y: number[], n: number) {
-    const cell = (this.half * 2) / 380;
+    const cell = (this.half * 2) / this.fineness;
     for (let v = 0; v < n; v++) {
       this.spot[v].value.set(Math.round(x[v] / cell) * cell, Math.round(y[v] / cell) * cell);
       this.tracks[v].draw(this.world.renderer, run[v], x[v], y[v]);

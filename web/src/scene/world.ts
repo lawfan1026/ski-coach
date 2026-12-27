@@ -12,8 +12,8 @@ export type Quality = 'high' | 'medium' | 'low';
 interface Look { sun: number; elevation: number; azimuth: number; color: string; sky: number; fog: number; fogColor: string; exposure: number; cover: number; grey: number; turbidity: number; rayleigh: number }
 /** Azimuth is measured from straight downhill, clockwise from above. */
 const LOOKS: Record<Weather, Look> = {
-  sun: { sun: 5.8, elevation: 26, azimuth: 80, color: '#fff6ea', sky: 0.22, fog: 0.00006, fogColor: '#a9c4e0', exposure: 0.53, cover: 0.34, grey: 0, turbidity: 1.6, rayleigh: 1.1 },
-  late: { sun: 4.6, elevation: 11, azimuth: 74, color: '#ffc58a', sky: 0.26, fog: 0.00012, fogColor: '#c9b6b4', exposure: 0.5, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
+  sun: { sun: 5.8, elevation: 26, azimuth: 80, color: '#fff1df', sky: 0.27, fog: 0.00006, fogColor: '#a9c4e0', exposure: 0.47, cover: 0.34, grey: 0, turbidity: 1.6, rayleigh: 1.1 },
+  late: { sun: 4.6, elevation: 11, azimuth: 74, color: '#ffc58a', sky: 0.26, fog: 0.00012, fogColor: '#c9b6b4', exposure: 0.46, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
   flat: { sun: 0.25, elevation: 48, azimuth: 40, color: '#eef3fa', sky: 1.0, fog: 0.0016, fogColor: '#c3ccd6', exposure: 0.52, cover: 1, grey: 1, turbidity: 8, rayleigh: 1 },
   storm: { sun: 0.12, elevation: 50, azimuth: 40, color: '#e8eef6', sky: 0.9, fog: 0.011, fogColor: '#b4bdc8', exposure: 0.52, cover: 1, grey: 1, turbidity: 10, rayleigh: 1 },
 };

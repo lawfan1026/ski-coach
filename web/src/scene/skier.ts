@@ -152,7 +152,7 @@ export class Skier {
     s.bones = Array.from({ length: 20 }, () => new THREE.Matrix4());
     return s;
   }
-  private scale = 1;
+  private scale = 1; get size() { return this.scale; }
   setLayer(...layers: number[]) { this.group.traverse((o) => { o.layers.disableAll(); layers.forEach((l) => o.layers.enable(l)); }); }
   hideHead(on: boolean) { this.mesh.visible = !on; }
 

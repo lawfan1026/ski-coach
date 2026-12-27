@@ -14,8 +14,8 @@ export interface Advice { steps: Step[]; plan: Fact[]; compare: Compare[]; terra
 const D = 180 / Math.PI, kmh = (v: number) => `${Math.round(v * 3.6)} km/h`, pct = (v: number) => `${Math.round(v * 100)}%`, cm = (v: number) => `${Math.round(Math.abs(v) * 100)} cm`, deg = (v: number) => `${Math.round(Math.abs(v))}°`;
 const LEG = 20;
 /** Muscles that act as one, so the advice does not name the same thing twice. */
-const FAMILY: Record<string, string> = { rectusFemoris: 'quad', quadOuter: 'quad', quadInner: 'quad', quadDeep: 'quad', hamOuter: 'ham', hamInner: 'ham', shinFront: 'shin', toeLift: 'shin', calfOuter: 'calf', calfDeep: 'calf', deepBack: 'back', backExtensors: 'back', deepCore: 'core', diaphragm: 'core', pelvicFloor: 'core', obliqueInner: 'oblique', obliqueOuter: 'oblique', deltFront: 'delt', deltSide: 'delt', deltBack: 'delt', rotatorCuff: 'delt' };
-const FAMILY_NAME: Record<string, string> = { quad: 'Front of thigh', ham: 'Hamstrings', shin: 'Front of shin', calf: 'Calf', back: 'Lower back', core: 'Deep core', oblique: 'Side abs', delt: 'Shoulder' };
+export const FAMILY: Record<string, string> = { rectusFemoris: 'quad', quadOuter: 'quad', quadInner: 'quad', quadDeep: 'quad', hamOuter: 'ham', hamInner: 'ham', shinFront: 'shin', toeLift: 'shin', calfOuter: 'calf', calfDeep: 'calf', deepBack: 'back', backExtensors: 'back', deepCore: 'core', diaphragm: 'core', pelvicFloor: 'core', obliqueInner: 'oblique', obliqueOuter: 'oblique', deltFront: 'delt', deltSide: 'delt', deltBack: 'delt', rotatorCuff: 'delt' };
+export const FAMILY_NAME: Record<string, string> = { quad: 'Front of thigh', ham: 'Hamstrings', shin: 'Front of shin', calf: 'Calf', back: 'Lower back', core: 'Deep core', oblique: 'Side abs', delt: 'Shoulder' };
 
 /** Whose words to use when the family is named instead of the muscle. */
 const LEAD: Record<string, string> = { toeLift: 'shinFront', rotatorCuff: 'deltFront', diaphragm: 'deepCore', pelvicFloor: 'deepCore' };
@@ -48,14 +48,6 @@ function using(r: Reader, f: number, c: Cycle, use: string[], turning: boolean):
   const extra = standout(r, f, c, 1, turning)[0]; if (extra && extra.level > 0.7 && !out.some((w) => name(w.id) === name(extra.id)) && use[0] !== 'neckBack' && use[0] !== 'wristBack') out.push(extra);
   return out;
 }
-/** The hardest-working muscles right now, for the live list. */
-export function hardest(r: Reader, f: number, count: number, turning: boolean): Work[] {
-  const all: [number, number, number][] = []; for (let m = 0; m < r.K; m++) for (let s = 0; s < 2; s++) all.push([r.level(m, s, f), m, s]);
-  all.sort((a, b) => b[0] - a[0]); const out: Work[] = [], used = new Set<number>();
-  for (const [l, m, s] of all) { if (used.has(m)) continue; used.add(m); const o = r.level(m, 1 - s, f); out.push(work(r, m, s, f, l - o < 0.12, turning)); if (out.length === count) break; }
-  return out;
-}
-
 interface Ctx { r: Reader; c: Cycle; q: Num; spec: Num; goal: Goal; L: number; out: string; ins: string }
 type Def = { id: string; title: string; part: string; /** Muscle families this step is about, most telling first. */ use: string[]; at: (x: Ctx) => number; say: (x: Ctx, f: number) => string };
 const V = (x: Ctx, k: string, f: number) => x.r.v(k, f), share = (x: Ctx, f: number) => pct(V(x, 'outside', f)), kg = (x: Ctx, f: number, part = 1) => `${Math.round((V(x, 'load', f) * part * x.q.total) / 5) * 5} kg`;
