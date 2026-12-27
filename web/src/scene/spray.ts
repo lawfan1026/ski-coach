@@ -53,11 +53,11 @@ export class Spray {
 }
 
 /** Falling snow in a box that travels with the viewer. */
-export function snowfall(world: World, count = 7000) {
+export function snowfall(world: World, count = 15000) {
   const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(count * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('flake', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = count;
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }) as any, f = T.attribute('flake', 'vec4'), box = 22, t = world.u.time, move = T.vec3(t.mul(1.1).add(T.sin(t.mul(0.9).add(f.w.mul(40))).mul(0.4)), t.mul(f.w.mul(0.7).add(0.9)).negate(), t.mul(0.5));
-  const p = T.fract(f.xyz.add(move.div(box)).sub(T.cameraPosition.div(box))).sub(0.5).mul(box).add(T.cameraPosition), to = T.cameraPosition.sub(p), right = T.normalize(T.cross(T.vec3(0, 1, 0), to)), up = T.normalize(T.cross(to, right)), r = f.w.mul(0.006).add(0.004), q = T.positionGeometry;
+  const p = T.fract(f.xyz.add(move.div(box)).sub(T.cameraPosition.div(box))).sub(0.5).mul(box).add(T.cameraPosition), to = T.cameraPosition.sub(p), right = T.normalize(T.cross(T.vec3(0, 1, 0), to)), up = T.normalize(T.cross(to, right)), r = f.w.mul(0.011).add(0.007), q = T.positionGeometry;
   m.positionNode = placed(p.add(right.mul(q.x.mul(r))).add(up.mul(q.y.mul(r)))); m.colorNode = world.u.skyLight.mul(1.5); m.opacityNode = T.smoothstep(1, 0.2, T.uv().sub(0.5).length().mul(2)).mul(T.smoothstep(11, 7, T.varying(to.length()))).mul(0.8); m.mrtNode = keepOut();
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 6; return o;
 }

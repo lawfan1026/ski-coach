@@ -13,9 +13,9 @@ interface Look { sun: number; elevation: number; azimuth: number; color: string;
 /** Azimuth is measured from straight downhill, clockwise from above. */
 const LOOKS: Record<Weather, Look> = {
   sun: { sun: 5.8, elevation: 26, azimuth: 80, color: '#fff1df', sky: 0.27, fog: 0.00006, fogColor: '#a9c4e0', exposure: 0.47, cover: 0.34, grey: 0, turbidity: 1.6, rayleigh: 1.1 },
-  late: { sun: 4.6, elevation: 11, azimuth: 74, color: '#ffc58a', sky: 0.26, fog: 0.00012, fogColor: '#c9b6b4', exposure: 0.46, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
-  flat: { sun: 0.25, elevation: 48, azimuth: 40, color: '#eef3fa', sky: 1.0, fog: 0.0016, fogColor: '#c3ccd6', exposure: 0.52, cover: 1, grey: 1, turbidity: 8, rayleigh: 1 },
-  storm: { sun: 0.12, elevation: 50, azimuth: 40, color: '#e8eef6', sky: 0.9, fog: 0.011, fogColor: '#b4bdc8', exposure: 0.52, cover: 1, grey: 1, turbidity: 10, rayleigh: 1 },
+  late: { sun: 4.6, elevation: 11, azimuth: 74, color: '#ffd9ae', sky: 0.30, fog: 0.00012, fogColor: '#c9b6b4', exposure: 0.62, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
+  flat: { sun: 1.1, elevation: 34, azimuth: 70, color: '#eef3fa', sky: 0.95, fog: 0.0016, fogColor: '#c3ccd6', exposure: 0.92, cover: 1, grey: 1, turbidity: 8, rayleigh: 1 },
+  storm: { sun: 0.7, elevation: 36, azimuth: 70, color: '#e8eef6', sky: 0.9, fog: 0.011, fogColor: '#b4bdc8', exposure: 0.95, cover: 1, grey: 1, turbidity: 10, rayleigh: 1 },
 };
 
 export class View {
@@ -53,7 +53,7 @@ export class World {
     w.renderer = make(wants);
     await w.renderer.init();
     const r = w.renderer;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMapping = THREE.NeutralToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     w.sun.castShadow = true;

@@ -93,12 +93,12 @@ export class Figure {
     for (let i = 0; i < muscles; i++) { this.levels[2 * i] = effort[offset + i]; this.levels[2 * i + 1] = effort[offset + muscles + i]; }
     this.last = { bones, scale }; this.paint(0);
   }
-  /** The same movement on a standing body: each joint keeps a share of its bend. */
+  /** The same movement on a standing body: small bends show nearly in full, deep ones are held back. */
   private standing(bones: Matrix4[]) {
     const q = bones.map((b) => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(b))), done: Quaternion[] = [], at: Vector3[] = [];
     for (let i = 0; i < 16; i++) {
       const a = PARENT[i], r = this.rest[i]; if (a < 0) { done.push(r.q.clone()); at.push(r.p.clone()); this.stand[0].compose(at[0], done[0], ONE); continue; }
-      const live = q[a].clone().invert().multiply(q[i]), mine = r.q.clone().slerp(live, i < 4 ? 0.35 : i < 10 ? 0.45 : 0.42);
+      const live = q[a].clone().invert().multiply(q[i]), bend = r.q.angleTo(live), most = i < 4 ? 0.30 : i < 10 ? 0.42 : 0.50, mine = r.q.clone().slerp(live, bend > 1e-4 ? (most * Math.tanh((0.6 * bend) / most)) / bend : 1);
       done.push(done[a].clone().multiply(mine)); at.push(r.p.clone().applyQuaternion(done[a]).add(at[a])); this.stand[i].compose(at[i], done[i], ONE);
     }
     return this.stand;
@@ -112,7 +112,7 @@ export class Figure {
     for (let i = 0; i < 16; i++) this.m.multiplyMatrices(bones[i], this.inverse[i]).toArray(this.M, i * 16);
     gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.at.bones, false, this.M); gl.uniform4fv(this.at.level, this.levels); gl.uniform1f(this.at.big, this.big); gl.uniform1f(this.at.chosen, this.chosen); gl.uniform1f(this.at.time, performance.now() / 1000); gl.uniform1f(this.at.pick, pick);
-    const n = this.panes.length, w = W / n, tall = 1.86 * scale, unit = Math.min(2 / tall, (2 * w) / (1.10 * scale * H)), mid = hip.clone().addScaledVector(up, (chart ? 0.04 : 0) * scale);
+    const n = this.panes.length, w = W / n, tall = 2.06 * scale, unit = Math.min(2 / tall, (2 * w) / (1.14 * scale * H)), mid = hip.clone().addScaledVector(up, (chart ? -0.09 : -0.06) * scale);
     this.panes.forEach((p, i) => {
       // `front` points out of the chest; yaw 0 shows the front, turned the way a mirror is not.
       const a = p.yaw, out = front.clone().multiplyScalar(Math.cos(a)).addScaledVector(right, Math.sin(a)), x = new Vector3().crossVectors(up, out), tilt = chart ? 0 : 0.08, y = up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(out, -Math.sin(tilt)), z = new Vector3().crossVectors(x, y), k = unit, kx = (unit * H) / w;

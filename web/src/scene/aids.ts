@@ -25,7 +25,7 @@ export class Aids {
       for (const s of [-1, 1]) { const X = x + dy * s * 0.09, Y = y - dx * s * 0.09; P.push(X, Math.max(z, height(X, Y)) + 0.05, -Y); F.push(f, s); } if (n) I.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n - 1, 2 * n + 1, 2 * n); n++;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('at', new THREE.Float32BufferAttribute(F, 2)); g.setIndex(I);
-    const m = glow(this.color) as any, d = T.varying(T.attribute('at', 'vec2').x).sub(this.now); m.opacityNode = T.smoothstep(20, 60, d).mul(T.smoothstep(520, 260, d)).mul(0.85);
+    const m = glow(this.color) as any, d = T.varying(T.attribute('at', 'vec2').x).sub(this.now); m.opacityNode = T.smoothstep(20, 60, d).mul(T.smoothstep(520, 260, d)).mul(0.85).mul(T.smoothstep(1.2, 3.5, T.positionWorld.sub(T.cameraPosition).length()));
     this.line = new THREE.Mesh(g, m); this.line.frustumCulled = false; this.line.renderOrder = 4; this.line.layers.mask = this.spot.layers.mask; this.group.add(this.line);
   }
   at(e: Engine, run: Run | null, frame: number, head: THREE.Vector3, gaze: THREE.Vector3, chest: THREE.Vector3, feet: THREE.Vector3, height: (x: number, y: number) => number) {

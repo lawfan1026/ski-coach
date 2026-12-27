@@ -47,7 +47,7 @@ export class Forest {
     const round = T.atan(p.y, p.x), rib = T.texture(noises().noise, T.vec2(T.varying(round).mul(0.55), up.mul(0.16))), blown = T.texture(noises().noise, T.vec2(T.varying(round).mul(0.3), up.mul(0.4))).b, windward = T.varying(T.cos(round.add(turn).sub(2.2)));
     const bark = T.mix(T.mix(T.vec3(0.030, 0.024, 0.020), T.vec3(0.165, 0.135, 0.115), T.smoothstep(0.35, 0.65, rib.b)), T.vec3(0.86, 0.89, 0.93), T.smoothstep(0.62, 0.74, windward.mul(0.30).add(blown.mul(0.62))));
     m.colorNode = T.select(trunk, bark, needles(leaf).mul(T.mix(tint, 1, white)).mul(T.mix(0.42, 1, inner)));
-    m.opacityNode = T.select(trunk, 1, leaf.a.mul(T.step(bare, up)));
+    m.opacityNode = T.select(trunk, 1, leaf.a.mul(T.step(bare, up))); m.maskShadowNode = m.opacityNode.greaterThan(0.42);
     const n = T.normalize(spin(T.normalGeometry).add(T.vec3(nm.x, 0, nm.y.negate()).mul(0.7))); m.normalNode = T.transformNormalToView(n); m.roughnessNode = T.mix(0.85, 0.7, white); m.aoNode = T.mix(0.35, 1, inner);
     // Sun shining through the needles and thin snow from behind.
     const back = T.clamp(n.dot(world.u.sunDir).negate(), 0, 1); m.emissiveNode = leaf.rgb.mul(world.u.sunLight).mul(back).mul(T.select(trunk, 0, 0.035));

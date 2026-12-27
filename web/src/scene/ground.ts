@@ -27,7 +27,7 @@ export class Tracks {
     if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh = undefined; }
     this.last.n = -1;
     if (!run || run.frames < 2) return;
-    const S = e.schema.stride, a = e.at, step = 2, max = Math.ceil(run.frames / step) * 2;
+    const S = e.schema.stride, a = e.at, step = 1, max = Math.ceil(run.frames / step) * 2;
     const place = new Float32Array(max * 4), shape = new Float32Array(max * 4), when = new Float32Array(max);
     let n = 0;
     for (let f = 0; f < run.frames; f += step) {
@@ -55,7 +55,7 @@ export class Tracks {
     const P = T.attribute('place', 'vec4'), Q = T.attribute('shape', 'vec4'), c = T.positionGeometry.xy, reach = Q.y.mul(1.9).add(0.03);
     m.positionNode = T.vec3(P.xy.add(P.zw.mul(c.y.mul(Q.x.add(0.04)))).add(T.vec2(P.w, P.z.negate()).mul(c.x.mul(reach))), 0);
     const v = T.varying(c.x.mul(reach)).abs(), half = T.varying(Q.y), u = T.varying(c.y).abs();
-    const groove = T.smoothstep(half.add(0.008), half.sub(0.008).max(0), v).mul(T.smoothstep(1, 0.9, u)), berm = T.smoothstep(0.03, 0, v.sub(half.add(0.012)).abs()).mul(T.smoothstep(1, 0.8, u));
+    const groove = T.smoothstep(half.add(0.008), half.sub(0.008).max(0), v).mul(T.smoothstep(1, 0.72, u)), berm = T.smoothstep(0.03, 0, v.sub(half.add(0.012)).abs()).mul(T.smoothstep(0.92, 0.6, u));
     m.colorNode = T.vec4(groove.mul(T.varying(Q.z)), berm.mul(T.varying(Q.z)), groove.mul(T.varying(Q.w)), 1); m.opacityNode = T.float(1);
     this.mesh = new THREE.Mesh(g, m) as any; this.mesh!.frustumCulled = false; this.scene.add(this.mesh!);
     this.frameOf = when.slice(0, n);
@@ -156,7 +156,7 @@ export class Ground {
       px[4 * k + 3] = F(h[k] - mean[k]);
     }
     this.map = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat, THREE.HalfFloatType); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; this.map.needsUpdate = true;
-    const s = this.snow, moguls = Math.min(1, spec.mogulHeight * 2);
+    const s = this.snow, moguls = Math.min(1, spec.mogulHeight * 2), bumpy = moguls > 0 || spec.jump > 0 || spec.rollerHeight > 0;
     s.hard.value = spec.hardness; s.powder.value = spec.powder; s.crud.value = Math.max(spec.crud, Math.min(0.5, spec.roughness * 4)); s.bumps.value = moguls; s.wet.value = spec.wet; s.skied.value = spec.powder > 0.08 ? 0 : spec.treeSpacing > 0 ? 0.6 : 0.45 + spec.crud * 0.6;
     s.groomed.value = Math.max(0, 1 - spec.powder * 14 - spec.crud * 3 - moguls * 4 - spec.roughness * 8 - (spec.treeSpacing > 0 ? 1 : 0) - Math.max(0, spec.hardness - 0.8) * 3);
     s.depth.value = 0.018 + 0.08 * (1 - spec.hardness) ** 2 + 0.55 * spec.powder + 0.05 * spec.crud;
@@ -171,11 +171,11 @@ export class Ground {
       let q = 0;
       for (let j = 0; j < n; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; I[q++] = a; I[q++] = b; I[q++] = c; I[q++] = b; I[q++] = d; I[q++] = c; }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere();
-      mats.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = moguls > 0 || spec.jump > 0 || spec.rollerHeight > 0; this.group.add(o); });
+      mats.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = bumpy; this.group.add(o); });
     }
     // Close-up patch: fine enough for a ski to leave a trench.
     const N = (this.fineness = world.quality === 'high' ? 380 : world.quality === 'medium' ? 240 : 140), g = new THREE.PlaneGeometry(2, 2, N, N);
-    fine.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.frustumCulled = false; this.group.add(o); });
+    fine.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = bumpy && world.quality !== 'low'; o.frustumCulled = false; this.group.add(o); });
   }
   private uv(xy: any) { return T.vec2(xy.x.add(this.width / 2).div(this.width).mul(1 - 1 / this.map.image.width).add(0.5 / this.map.image.width), xy.y.div(this.length).mul(1 - 1 / this.map.image.height).add(0.5 / this.map.image.height)); }
   private material(v: number, patch: boolean) {

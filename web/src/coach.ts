@@ -45,7 +45,7 @@ function using(r: Reader, f: number, c: Cycle, use: string[], turning: boolean):
   const best = new Map<string, { m: number; side: number; both: boolean; l: number }>();
   for (let m = 0; m < r.K; m++) { const k = name(r.s.muscles[m]); if (!use.includes(k)) continue; const a = r.mean(f - 4, f + 4, (i) => r.level(m, 0, i)), b = r.mean(f - 4, f + 4, (i) => r.level(m, 1, i)), l = Math.max(a, b), was = best.get(k); if (!was || l > was.l) best.set(k, { m, side: turning && m < LEG && Math.abs(r.v('lean', f)) > 0.3 && Math.min(a, b) > 0.5 * l ? (r.v('lean', f) > 0 ? 0 : 1) : b > a ? 1 : 0, both: Math.abs(a - b) < 0.12 || Math.min(a, b) > 0.75 * l, l }); }
   const out = [...best.values()].filter((o) => o.l > 0.08).sort((a, b) => b.l - a.l).slice(0, 4).map((o) => ({ ...work(r, o.m, o.side, f, o.both, turning, true), level: o.both ? o.l : r.level(o.m, o.side, f) }));
-  const extra = standout(r, f, c, 1, turning)[0]; if (extra && extra.level > 0.7 && !out.some((w) => name(w.id) === name(extra.id)) && use[0] !== 'neckBack' && use[0] !== 'wristBack') out.push(extra);
+  const extra = standout(r, f, c, 1, turning)[0]; if (extra && extra.level > 0.7 && !out.some((w) => name(w.id) === name(extra.id)) && use[0] !== 'neckBack' && use[0] !== 'wristBack') out.unshift(extra);
   return out;
 }
 interface Ctx { r: Reader; c: Cycle; q: Num; spec: Num; goal: Goal; L: number; out: string; ins: string }
