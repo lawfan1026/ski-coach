@@ -18,7 +18,7 @@ export const PROBLEMS: Record<string, Problem> = {
     why: 'The tips go light and stop steering. The front of your thighs has to hold your whole body up, and it burns.',
     cue: 'Pull both feet back under your hips and press your shins into the boot tongues.',
     drill: 'On an easy run, lift your toes inside the boots for ten turns. Then add a small pull of both heels backward at every turn change.',
-    says: ['back seat', 'backseat', 'sit back', 'sitting back', 'lean back', 'leaning back', 'thighs burn', 'quads burn', 'legs burn', 'on my heels', 'fall backward', 'falling back', 'tips lift', 'tips float', 'skis shoot out', 'skis run away'],
+    says: ['thighs are on fire', 'thighs on fire', 'quads are on fire', 'legs are on fire', 'weight skiing switch', 'put my weight', 'skis wash out', 'back seat', 'backseat', 'sit back', 'sitting back', 'lean back', 'leaning back', 'thighs burn', 'quads burn', 'legs burn', 'on my heels', 'fall backward', 'falling back', 'tips lift', 'tips float', 'skis shoot out', 'skis run away'],
   },
   stiff_legs: {
     title: 'Legs too stiff', wrong: 'Your legs stay long and hard, so every bump lifts your whole body.',
@@ -74,7 +74,7 @@ export const PROBLEMS: Record<string, Problem> = {
     why: 'You steer late and off the line, and you have no time to slow down for a tight spot.',
     cue: 'Look at the gap after the next one. Your feet will deal with the one you are in.',
     drill: 'On an easy run, name out loud the spot of your next two turns before you start this one.',
-    says: ['look', 'eyes', 'how far ahead', 'looking down', 'see the trees', 'hit a tree', 'trees come too fast', 'line choice', 'lose the line', 'react late', 'surprised', 'tight trees', 'where to look'],
+    says: ['late in the gates', 'late at the gate', 'late to the gate', 'almost hit a tree', 'look', 'eyes', 'how far ahead', 'looking down', 'see the trees', 'hit a tree', 'trees come too fast', 'line choice', 'lose the line', 'react late', 'surprised', 'tight trees', 'where to look'],
   },
   too_fast: {
     title: 'Too fast for the spacing', wrong: 'You carry more speed than the bumps or trees leave time for.',
@@ -116,7 +116,7 @@ export const PROBLEMS: Record<string, Problem> = {
     why: 'You leave with little height, so you have less time in the air than the trick or the landing needs.',
     cue: 'Stay low through the ramp, then stand up tall off the balls of both feet as the lip passes under your boots.',
     drill: 'Hop off a small roller ten times. Aim for the same height every time.',
-    says: ['pop', 'no height', 'no air', 'hang time', 'not enough air', 'come up short', 'spring', 'jump higher', 'cannot get around', "can't get around", 'under rotate'],
+    says: ['comes up short', 'no pop', 'not enough pop', 'not enough hang time', 'pop', 'no height', 'no air', 'hang time', 'not enough air', 'come up short', 'spring', 'jump higher', 'cannot get around', "can't get around", 'under rotate'],
   },
   early_pop: {
     title: 'Popping too early', wrong: 'Your legs are already straight before you reach the lip.',
@@ -158,7 +158,7 @@ export const PROBLEMS: Record<string, Problem> = {
     why: 'The skis twist on the snow, you slip off the edge you push from, and most of the spin is gone before you leave.',
     cue: 'Wind up first, pop straight up, and let the shoulders go only as your feet leave.',
     drill: 'Stand on the flat, jump and turn 180. Try it once turning first and once jumping first, and feel the difference.',
-    says: ['spin early', 'prewind', 'pre wind', 'shoulders early', 'under rotate', 'half way round', 'not enough spin', 'carve off the lip', 'spin stops', '360 short', 'cannot finish the 360', "can't finish the 360", 'rotation'],
+    says: ['over rotate', 'over rotated', 'overspin', 'over spin', 'land sideways', 'comes up short', 'not all the way round', 'off axis', 'spin early', 'prewind', 'pre wind', 'shoulders early', 'under rotate', 'half way round', 'not enough spin', 'carve off the lip', 'spin stops', '360 short', 'cannot finish the 360', "can't finish the 360", 'rotation'],
   },
   arms_out: {
     title: 'Arms stay out in the spin', wrong: 'Your arms are spread while you turn.',
@@ -172,14 +172,14 @@ export const PROBLEMS: Record<string, Problem> = {
     why: 'An edge on plastic does not grip, it catches or shoots out. That is how most box falls happen.',
     cue: 'Stand on flat feet with both knees straight over the boots. Feel the whole base touch.',
     drill: 'Sideslip on the flattest part of a green run, with no edge at all.',
-    says: ['catch an edge', 'slip out on the box', 'skis shoot out', 'edge on box', 'fall on the box', 'slide off'],
+    says: ['fall off the box', 'fall on a box', 'edge catches', 'caught an edge', 'catch an edge', 'slip out on the box', 'skis shoot out', 'edge on box', 'fall on the box', 'slide off'],
   },
   box_lean_back: {
     title: 'Leaning away on the box', wrong: 'You lean back uphill, away from where you are sliding.',
     why: 'Your feet slide out ahead of you, because the box gives you nothing to hold on to.',
     cue: 'Keep your shoulders over the downhill foot and look at the far end of the box.',
     drill: 'Lay a pole across the snow, slide over it sideways and keep your chest above it.',
-    says: ['lean back on the box', 'feet slide out', 'fall back', 'scared of the box', 'land on my back', 'land on my hip'],
+    says: ['land on my back', 'fall on my back', 'lean back on the box', 'feet slide out', 'fall back', 'scared of the box', 'land on my back', 'land on my hip'],
   },
   box_half_turn: {
     title: 'Not turning all the way sideways', wrong: 'You reach the box and turn only halfway, so the skis run off along it.',

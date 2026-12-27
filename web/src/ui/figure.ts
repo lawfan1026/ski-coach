@@ -112,7 +112,7 @@ export class Figure {
     for (let i = 0; i < 16; i++) this.m.multiplyMatrices(bones[i], this.inverse[i]).toArray(this.M, i * 16);
     gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.at.bones, false, this.M); gl.uniform4fv(this.at.level, this.levels); gl.uniform1f(this.at.big, this.big); gl.uniform1f(this.at.chosen, this.chosen); gl.uniform1f(this.at.time, performance.now() / 1000); gl.uniform1f(this.at.pick, pick);
-    const n = this.panes.length, w = W / n, tall = 2.06 * scale, unit = Math.min(2 / tall, (2 * w) / (1.14 * scale * H)), mid = hip.clone().addScaledVector(up, (chart ? -0.09 : -0.06) * scale);
+    const n = this.panes.length, w = W / n, tall = 2.06 * scale, unit = Math.min(2 / tall, (2 * w) / (1.30 * scale * H)), mid = hip.clone().addScaledVector(up, (chart ? -0.09 : -0.06) * scale);
     this.panes.forEach((p, i) => {
       // `front` points out of the chest; yaw 0 shows the front, turned the way a mirror is not.
       const a = p.yaw, out = front.clone().multiplyScalar(Math.cos(a)).addScaledVector(right, Math.sin(a)), x = new Vector3().crossVectors(up, out), tilt = chart ? 0 : 0.08, y = up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(out, -Math.sin(tilt)), z = new Vector3().crossVectors(x, y), k = unit, kx = (unit * H) / w;

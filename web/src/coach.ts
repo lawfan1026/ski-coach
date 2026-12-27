@@ -211,7 +211,7 @@ export function outcome(run: Run, goal: Goal): string {
   return '';
 }
 /** Finds mistakes that match a description in plain words, best first. */
-export function find(text: string, allowed: (id: string) => boolean): string[] {
+export function find(text: string, allowed: (id: string) => boolean, usual: string[] = []): string[] {
   const t = ` ${text.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ')} `, words = new Set(t.split(' ').filter((w) => w.length > 3)); if (!words.size && t.trim().length < 3) return [];
-  return Object.entries(PROBLEMS).map(([id, p]) => { let s = 0; for (const k of p.says) { if (t.includes(` ${k}`)) s += 3 + k.split(' ').length; else { const w = k.split(' ').filter((x) => x.length > 3 && words.has(x)); if (w.length) s += w.length * 0.8; } } for (const w of p.title.toLowerCase().split(' ')) if (w.length > 3 && words.has(w)) s += 1; return [id, s * (allowed(id) ? 1 : 0.6)] as const; }).filter(([, s]) => s >= 0.8).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  return Object.entries(PROBLEMS).map(([id, p]) => { let s = 0; for (const k of p.says) { if (t.includes(` ${k}`)) s += 3 + k.split(' ').length; else { const w = k.split(' ').filter((x) => x.length > 3 && words.has(x)); if (w.length) s += w.length * 0.8; } } for (const w of p.title.toLowerCase().split(' ')) if (w.length > 3 && words.has(w)) s += 1; return [id, s * (allowed(id) ? 1 : 0.5) + (s >= 0.8 && usual.includes(id) ? 1.4 : 0)] as const; }).filter(([, s]) => s >= 0.8).sort((a, b) => b[1] - a[1]).map(([id]) => id);
 }

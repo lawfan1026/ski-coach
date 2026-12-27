@@ -34,6 +34,7 @@ class Grid {
   }
 }
 
+interface Steep { at: number; pitch: number; /** A road or traverse. */ trail: boolean }
 export class Region {
   static cache = new Map<string, Promise<Region>>();
   static open(name: string) { let r = this.cache.get(name); if (!r) this.cache.set(name, (r = (async () => { const f = await loadJson<RegionFile>(`${name}.json`); return new Region(f, await Grid.open(f.inner), await Grid.open(f.outer)); })())); return r; }
@@ -47,8 +48,16 @@ export class Region {
   toLocal(lon: number, lat: number): [number, number] { const k = Math.PI / 180, R = 6371008; return [(lon - this.file.lon) * k * R * Math.cos(((lat + this.file.lat) / 2) * k), (lat - this.file.lat) * k * 6367400]; }
   toLonLat(x: number, y: number): [number, number] { const k = Math.PI / 180, R = 6371008, lat = this.file.lat + y / (k * 6367400); return [this.file.lon + x / (k * R * Math.cos(((lat + this.file.lat) / 2) * k)), lat]; }
 
-  /** Cuts a straight piece of slope, following the fall line from a point on the run. */
-  hill(run: NamedRun, at = run.at, length = 260, width = 64): Hill {
+  /** Steepest stretch of the run itself. Roads and traverses cross slopes far steeper than they are. */
+  steepest(run: NamedRun): Steep { let s = this.steep.get(run); if (!s) this.steep.set(run, (s = this.measure(run))); return s; }
+  private steep = new Map<NamedRun, Steep>();
+  private measure(run: NamedRun): Steep {
+    let far = 0; for (let i = 0; i + 3 < run.p.length; i += 2) far += Math.hypot(run.p[i + 2] - run.p[i], run.p[i + 3] - run.p[i + 1]); const step = 10, n = Math.floor(far / step), z = Array.from({ length: n + 1 }, (_, i) => this.height(...along(run.p, i * step))), k = Math.min(n, 10); let best = 0, at = 0;
+    for (let i = 0; i + k <= n; i++) { const g = (z[i] - z[i + k]) / (k * step); if (g > best) { best = g; at = i * step; } } const own = (Math.atan(best) * 180) / Math.PI, trail = n > 3 && (own < run.pitch * 0.5 || (own < run.pitch * 0.7 && (run.d === 'green' || /traverse|road|trail|ski out|skiout|avenue|boulevard/i.test(run.n)))); return trail ? { at, pitch: own, trail } : { at: run.at, pitch: run.pitch, trail };
+  }
+  /** Cuts a straight piece of slope, following the fall line from a point on the run. A road or traverse follows its own line instead, cut level into the hill. */
+  hill(run: NamedRun, length = 260, width = 64): Hill {
+    const { at, trail } = this.steepest(run); if (trail) return this.trail(run, at);
     const q = along(run.p, at), dir = this.fallLine(q[0], q[1], length * 0.75), b = Math.atan2(dir[0], dir[1]), w = Math.round(width / 4) + 1, l = Math.round(length / 4) + 1, z = new Float32Array(w * l);
     const start = [q[0] - dir[0] * 14, q[1] - dir[1] * 14];
     for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) { const x = (i / (w - 1) - 0.5) * width, y = (j / (l - 1)) * length, p = place(start, b, x, y); z[j * w + i] = this.height(p[0], p[1]); }
@@ -56,6 +65,12 @@ export class Region {
     for (let k = 0; k < z.length; k++) z[k] -= top;
     const [lon, lat] = this.toLonLat(start[0], start[1]);
     return { name: run.n, heights: { w, l, z }, place: { region: this.file.region, lon, lat, bearing: (b * 180) / Math.PI }, spec: { width, length, cell: length * width > 14000 ? 0.25 : 0.2, pitch: Math.max(4, deg(0, third * 2)), pitch2: Math.max(3, deg(third * 2, l - 1)) }, about: `${this.file.name}, ${Math.round(top)} m` };
+  }
+  private trail(run: NamedRun, at: number): Hill {
+    const length = 200, width = 26, a = along(run.p, at), e = along(run.p, at + 100), b = Math.atan2(e[0] - a[0], e[1] - a[1]), w = Math.round(width / 2) + 1, l = Math.round(length / 4) + 1, z = new Float32Array(w * l), top = this.height(...a), drop = (top - this.height(...e)) / Math.max(20, Math.hypot(e[0] - a[0], e[1] - a[1])), slope = Math.max(0.05, drop);
+    // The groomed bed is level from side to side; past its edges the hill it crosses takes over.
+    for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) { const x = (i / (w - 1) - 0.5) * width, y = (j / (l - 1)) * length, p = place(a, b, x, 40), m = place(a, b, 0, 40), out = Math.max(0, Math.abs(x) - 8), t = Math.min(1, out / 5); z[j * w + i] = -y * slope + (this.height(p[0], p[1]) - this.height(m[0], m[1])) * t * t * 0.8; }
+    const [lon, lat] = this.toLonLat(a[0], a[1]), pitch = (Math.atan(slope) * 180) / Math.PI; return { name: run.n, heights: { w, l, z }, place: { region: this.file.region, lon, lat, bearing: (b * 180) / Math.PI }, spec: { width, length, cell: 0.2, pitch, pitch2: pitch }, about: `${this.file.name}, ${Math.round(top)} m` };
   }
   fallLine(x: number, y: number, length: number): [number, number] {
     const x0 = x, y0 = y, h = 18; let gx = 0, gy = -1;

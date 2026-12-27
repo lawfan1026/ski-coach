@@ -62,7 +62,7 @@ export class App {
   get weak() { return /intel|webgl|swiftshader|llvmpipe/i.test(this.gpu); }
 
   async go(id: string) {
-    const m = this.modes.find((x) => x.id === id)!; if (this.mode === m) return; this.mode?.leave(); if (this.body.large) this.body.root.querySelector<HTMLButtonElement>('.tools > button')?.click(); this.mode = m; fill(this.over); this.nav.querySelectorAll('button').forEach((b) => (b.dataset.k === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    const m = this.modes.find((x) => x.id === id)!; if (this.mode === m) return; this.mode?.leave(); if (this.mode && this.rig.angle === 'eyes') this.rig.set('follow'); if (this.body.large) this.body.root.querySelector<HTMLButtonElement>('.tools > button')?.click(); this.mode = m; fill(this.over); this.nav.querySelectorAll('button').forEach((b) => (b.dataset.k === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     fill(this.left, m.left); this.left.scrollTop = 0; this.bar.hidden = !m.bar; if (m.bar) fill(this.bar, m.bar); this.root.dataset.mode = id; await m.enter(); this.size(); this.changed();
   }
   /** Opens a slope. Everything on screen is rebuilt around it. */
