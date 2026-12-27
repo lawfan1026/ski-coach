@@ -99,8 +99,15 @@ export class Figure {
     for (let i = 0; i < 16; i++) {
       const a = PARENT[i], r = this.rest[i]; if (a < 0) { done.push(r.q.clone()); at.push(r.p.clone()); this.stand[0].compose(at[0], done[0], ONE); continue; }
       const live = q[a].clone().invert().multiply(q[i]), bend = r.q.angleTo(live), most = i < 4 ? 0.30 : i < 10 ? 0.42 : 0.50, mine = r.q.clone().slerp(live, bend > 1e-4 ? (most * Math.tanh((0.6 * bend) / most)) / bend : 1);
-      done.push(done[a].clone().multiply(mine)); at.push(r.p.clone().applyQuaternion(done[a]).add(at[a])); this.stand[i].compose(at[i], done[i], ONE);
+      done.push(done[a].clone().multiply(mine)); at.push(r.p.clone().applyQuaternion(done[a]).add(at[a]));
     }
+    // Halved bends can swing one foot across the other. Keep each leg on its own side so both are seen whole.
+    const right = this.rest[13].p.clone().applyQuaternion(done[0]).sub(this.rest[10].p.clone().applyQuaternion(done[0])).normalize(), up = at[3].clone().sub(at[0]), turn = new Quaternion(); up.addScaledVector(right, -up.dot(right)).normalize();
+    for (const s of [10, 13]) {
+      const out = right.clone().multiplyScalar(s === 13 ? 1 : -1), leg = at[s + 2].clone().sub(at[s]), angle = Math.atan2(leg.dot(out), -leg.dot(up)), hip = at[s].clone(); turn.setFromAxisAngle(up.clone().negate().cross(out).normalize(), Math.min(0.2, Math.max(0.05, angle)) - angle);
+      for (let i = s; i < s + 3; i++) { at[i].sub(hip).applyQuaternion(turn).add(hip); done[i].premultiply(turn); }
+    }
+    for (let i = 1; i < 16; i++) this.stand[i].compose(at[i], done[i], ONE);
     return this.stand;
   }
   redraw() { if (this.last) this.paint(0); }

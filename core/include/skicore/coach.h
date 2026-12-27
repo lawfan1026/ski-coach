@@ -47,7 +47,10 @@ class Search {
   std::vector<Knob> knobs;
   size_t at = 0;
   int dir = 1, round = 0, misses = 0, total = 120;
+  Technique first;                   // sound form for this hill, before any trying
+  std::vector<Technique> starts;     // other places to begin from
   double run(const Technique& q);
+  double pull(const Technique& q) const;  // cost of straying from sound form and the pace asked for
 };
 
 }  // namespace ski

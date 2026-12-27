@@ -85,7 +85,7 @@ Technique guess(const Terrain& t, const Body& b, const SkiGear&, const Goal& g) 
     case Skill::Moguls:
       q.speed = std::max(3.2, lerp(3.8, 7.0, p) + 0.35 * (t.bumpSpacing - 3.6) - 1.4 * std::max(0.0, t.bumpHeight - 0.5));
       q.completion = 48; q.skid = 1; q.skidMax = 55;
-      q.stance = clampd(0.86 - 0.17 * t.bumpHeight, 0.70, 0.88);
+      q.stance = clampd(0.86 - 0.17 * t.bumpHeight, 0.70, 0.88); q.foreaft = 0.05;  // over the toes, ready for the drop behind each bump
       q.absorb = 1; q.absorbLag = -0.01; q.unweight = 0.02;
       break;
     case Skill::Trees: {
@@ -169,7 +169,7 @@ Search::Search(const Terrain& t, const Body& b, const SkiGear& g, const Goal& gl
   // A stretch long enough to settle into a rhythm is enough to judge by.
   if (!t.spec.jump.on && !t.spec.box.on) opt.endY = std::min(opt.endY, 62.0);
   opt.maxTime = 26;
-  best = guess(t, b, g, gl);
+  first = best = guess(t, b, g, gl);
   using Q = Technique;
   if (t.spec.jump.on) {
     knobs = {{&Q::speed, 1.5, 16, 1.2}, {&Q::pop, 0.4, 1.0, 0.1}};
@@ -182,8 +182,17 @@ Search::Search(const Terrain& t, const Body& b, const SkiGear& g, const Goal& gl
     knobs = {{&Q::speed, 2.6, 22, 0.8}, {&Q::completion, 26, 82, 6}, {&Q::foreaftLag, -0.10, 0.14, 0.035}, {&Q::skidMax, 25, 72, 8},
              {&Q::stance, 0.68, 0.94, 0.03}, {&Q::angulation, 4, 24, 4}, {&Q::skid, 0.05, 1.0, 0.15}};
     if (!gates && gl.skill != Skill::Moguls) knobs.push_back({&Q::turn, turnRange(gl.skill).lo, turnRange(gl.skill).hi, 1.6});
-    if (gl.skill == Skill::Moguls) { knobs.push_back({&Q::absorbLag, -0.08, 0.05, 0.02}); knobs.push_back({&Q::line, -0.2, 0.7, 0.15}); }
+    if (gl.skill == Skill::Moguls) { knobs.push_back({&Q::absorbLag, -0.08, 0.05, 0.02}); knobs.push_back({&Q::line, -0.2, 0.7, 0.15}); knobs.push_back({&Q::foreaft, 0.0, 0.09, 0.02}); }
     total = 84;
+    if (gl.skill == Skill::Moguls) {
+      // Which bumps a line meets, and when, changes in jumps. Try a few different lines first and improve the best of them.
+      for (double pace : {0.86, 1.0}) for (double round : {0.0, 8.0}) for (double line : {0.12, 0.26, 0.40}) {
+        Technique q = best;
+        q.speed *= pace; q.completion += round; q.line = line;
+        starts.push_back(q);
+      }
+      total += int(starts.size());
+    }
   }
 }
 
@@ -192,12 +201,25 @@ double Search::run(const Technique& q) {
   return score(simulate(T, body, gear, q, opt), q, goal, T, body);
 }
 
-bool Search::step(int tries) {
+double Search::pull(const Technique& w) const {
   using Q = Technique;
-  if (cost > 1e17) cost = run(best) + 0.0;
-  Technique first = guess(T, body, gear, goal);
+  if (T.spec.jump.on || T.spec.box.on) return 0.0;
+  auto far = [&](double Q::*f, double unit) { return std::pow((w.*f - first.*f) / unit, 2); };
+  double form = 1.2 * far(&Q::stance, 0.05) + 0.5 * far(&Q::completion, 8) + 0.25 * far(&Q::skidMax, 12) + 0.25 * far(&Q::angulation, 6) + 0.3 * far(&Q::line, 0.25);
+  return goal.skill == Skill::Gates ? form : form + 0.3 * far(&Q::turn, 2.5) + 1.6 * far(&Q::speed, 1);
+}
+
+bool Search::step(int tries) {
+  if (cost > 1e17) cost = run(best);
   while (tries-- > 0) {
     if (tried >= total || round > 4) return true;
+    if (!starts.empty()) {
+      Technique q = starts.back();
+      starts.pop_back();
+      double c = run(q);
+      if (c + pull(q) < cost + pull(best)) { best = q; cost = c; }
+      continue;
+    }
     Knob& k = knobs[at];
     Technique q = best;
     double v = clampd(q.*(k.field) + dir * k.step, k.lo, k.hi);
@@ -205,13 +227,6 @@ bool Search::step(int tries) {
     if (v != q.*(k.field)) {
       q.*(k.field) = v;
       double c = run(q);
-      // Stay near the pace that was asked for and near sound form, so a small change of the hill makes a small change in the skiing.
-      auto pull = [&](const Technique& w) {
-        if (T.spec.jump.on || T.spec.box.on) return 0.0;
-        auto far = [&](double Q::*f, double unit) { return std::pow((w.*f - first.*f) / unit, 2); };
-        double form = 1.2 * far(&Q::stance, 0.05) + 0.5 * far(&Q::completion, 8) + 0.25 * far(&Q::skidMax, 12) + 0.25 * far(&Q::angulation, 6) + 0.3 * far(&Q::line, 0.25);
-        return goal.skill == Skill::Gates ? form : form + 0.3 * far(&Q::turn, 2.5) + 1.6 * far(&Q::speed, 1);
-      };
       if (c + pull(q) < cost + pull(best) - 0.02) { best = q; cost = c; better = true; }
     }
     if (better) { misses = 0; continue; }
