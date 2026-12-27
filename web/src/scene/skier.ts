@@ -122,7 +122,7 @@ export class Skier {
   /** Middle of the body and of the feet, for cameras. */
   chest = new THREE.Vector3(); feet = new THREE.Vector3(); head = new THREE.Vector3(); gaze = new THREE.Vector3(); bones: THREE.Matrix4[] = [];
   private mesh!: THREE.SkinnedMesh; private things: THREE.Object3D[] = [];
-  private bend = [T.uniform(0), T.uniform(0)];
+  private bend = [T.uniform(0), T.uniform(0)]; private headless = T.uniform(0);
   private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
 
   static async create(world: World, e: Engine, bodySize: Num, gear: Num, layer: number, colors = COLORS) {
@@ -130,7 +130,10 @@ export class Skier {
     const bones = pack.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; return o; });
     const inverse = pack.bones.map((b) => new THREE.Matrix4().makeBasis(new THREE.Vector3(...(b.x as [number, number, number])), new THREE.Vector3(...(b.y as [number, number, number])), new THREE.Vector3(...(b.z as [number, number, number]))).setPosition(b.p[0], b.p[1], b.p[2]).invert());
     s.scale = bodySize.height / pack.height;
-    s.mesh = new THREE.SkinnedMesh(g, materials(world, pack, colors)); s.mesh.bind(new THREE.Skeleton(bones, inverse), new THREE.Matrix4()); s.mesh.frustumCulled = false;
+    const skins = materials(world, pack, colors), neck = pack.bones.find((b) => b.name === 'Head')!.p[2];
+    // Seen through the skier's own eyes, the head is left out of the picture but keeps its shadow.
+    for (const m of skins as any[]) { m.maskNode = s.headless.lessThan(0.5).or(T.positionGeometry.z.lessThan(neck + 0.03)); m.maskShadowNode = T.bool(true); }
+    s.mesh = new THREE.SkinnedMesh(g, skins); s.mesh.bind(new THREE.Skeleton(bones, inverse), new THREE.Matrix4()); s.mesh.frustumCulled = false;
     const top = topsheet(colors.ski), sheet = T.texture(top, T.uv());
     const skiMat = (i: number) => {
       const m = new THREE.MeshPhysicalNodeMaterial() as any, k = T.attribute('kind', 'float'), v = T.positionLocal.y.div(gear.length / 2);
@@ -154,7 +157,7 @@ export class Skier {
   }
   private scale = 1; get size() { return this.scale; }
   setLayer(...layers: number[]) { this.group.traverse((o) => { o.layers.disableAll(); layers.forEach((l) => o.layers.enable(l)); }); }
-  hideHead(on: boolean) { this.mesh.visible = !on; }
+  hideHead(on: boolean) { this.headless.value = on ? 1 : 0; }
 
   /** Poses the skier from two neighbouring frames, `t` of the way between them. */
   pose(e: Engine, a: Float32Array, ao: number, b: Float32Array, bo: number, t: number) {

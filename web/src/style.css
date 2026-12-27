@@ -245,3 +245,8 @@ kbd { font: 600 14px/1 var(--text); border: 1px solid var(--line); border-bottom
 .answer { white-space: pre-line; background: var(--raise); border-radius: 5px; padding: 10px 12px; }
 .over { position: absolute; inset: 0; pointer-events: none; }
 .over button, .over input, .over .card { pointer-events: auto; }
+.touch { position: absolute; left: 0; right: 0; bottom: 10px; display: none; justify-content: center; gap: 8px; }
+.touch button { min-height: 52px; min-width: 76px; background: rgb(10 20 17 / .62); color: #fff; border-color: transparent; touch-action: none; user-select: none; }
+@media (pointer: coarse) { .touch { display: flex; } .hud .read { bottom: 74px; } }
+[data-mode='ride'] .side.left { overflow-y: auto; }
+.view:focus-visible { outline: none; }

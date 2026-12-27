@@ -21,7 +21,7 @@ export class Stage {
   hill!: Hill; spec: Num = DEFAULT_SPEC; runs: (Run | null)[] = [null, null];
   /** Who is in the left (or only) picture, and who is in the right one. A ghost shares the first picture. */
   cast: Role[] = ['fix']; ghost = false; paths: (Smooth | null)[] = [null, null];
-  private flakes?: THREE.Mesh; private made = '';
+  private flakes?: THREE.Mesh; private made = ''; private gear: Num = {};
   constructor(readonly world: World, readonly engine: Engine) {}
 
   /** Trees that grow on a real slope, kept off the middle where the run is. */
@@ -79,9 +79,9 @@ export class Stage {
   /** Poses a skier who is not on screen, for the muscle chart. */
   poseOnly(role: Role, r: Run, f: number) { const S = this.engine.schema.stride, k = Math.min(r.frames - 2, Math.max(0, Math.floor(f))); this.people[role].pose(this.engine, r.data, k * S, r.data, (k + 1) * S, Math.min(1, Math.max(0, f - k))); }
   /** Riding by keyboard: one frame at a time, with no run behind it. */
-  startLive(gear: Num) { this.setRuns(['fix'], [], gear); this.people.fix.group.visible = true; this.people.fix.setLayer(1); this.sprays[0].setRun(this.engine, null, 0); this.sprays[0].mesh.visible = true; }
+  startLive(gear: Num) { this.gear = gear; this.setRuns(['fix'], [], gear); this.ground.tracks[0].startLive(gear); this.people.fix.group.visible = true; this.people.fix.setLayer(1); this.sprays[0].setRun(this.engine, null, 0); this.sprays[0].mesh.visible = true; }
   live(was: Float32Array, now: Float32Array, t: number, dt: number, fresh: boolean) {
-    const p = this.people.fix; p.pose(this.engine, was, 0, now, 0, t); if (fresh) this.sprays[0].live(this.engine, now, dt, this.loose); this.sprays[0].at(now[0]); this.ground.update([0], [p.feet.x], [-p.feet.z], 1); this.world.views[0].focus.copy(p.feet);
+    const p = this.people.fix; p.pose(this.engine, was, 0, now, 0, t); if (fresh) { this.sprays[0].live(this.engine, now, dt, this.loose); this.ground.tracks[0].live(this.engine, now, this.gear, this.loose); } this.sprays[0].at(now[0]); this.ground.update([0], [p.feet.x], [-p.feet.z], 1); this.world.views[0].focus.copy(p.feet);
   }
 }
 export function random(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

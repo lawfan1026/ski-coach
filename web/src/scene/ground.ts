@@ -14,7 +14,7 @@ export class Tracks {
   center = T.uniform(new THREE.Vector2());
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
-  private mesh?: THREE.InstancedMesh;
+  private mesh?: THREE.Mesh; private place!: THREE.InstancedBufferAttribute; private shape!: THREE.InstancedBufferAttribute; private n = 0; private free = false;
   private frameOf: Float32Array = new Float32Array(0);
   private last = { n: -1, x: 1e9, y: 1e9 };
   constructor(private width: number, private length: number) {
@@ -25,31 +25,35 @@ export class Tracks {
   /** Every place the skis pressed the snow. A clean carve leaves two thin lines, a skid a wide smear. */
   setRun(e: Engine, run: Run | null, gear: Num, softness: number) {
     if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh = undefined; }
-    this.last.n = -1;
+    this.last.n = -1; this.n = 0; this.free = false;
     if (!run || run.frames < 2) return;
-    const S = e.schema.stride, a = e.at, step = 1, max = Math.ceil(run.frames / step) * 2;
-    const place = new Float32Array(max * 4), shape = new Float32Array(max * 4), when = new Float32Array(max);
-    let n = 0;
-    for (let f = 0; f < run.frames; f += step) {
-      const o = f * S, d = run.data;
-      if (!d[o + a.contact] || d[o + a.box]) continue;
-      const edge = Math.abs(d[o + a.edge]), slip = Math.abs(d[o + a.slip]), load = d[o + a.load], side = d[o + a.lean] > 0 ? 1 : -1;
-      const clean = Math.max(0, 1 - slip / 0.10), outer = d[o + a.outside];
-      for (let i = 0; i < 2; i++) {
-        const b = o + e.boneAt + (16 + i) * 7, qx = d[b + 3], qy = d[b + 4], qz = d[b + 5], qw = d[b + 6];
-        const fx = 2 * (qx * qy - qw * qz), fy = 1 - 2 * (qx * qx + qz * qz), l = Math.hypot(fx, fy) || 1;
-        const outside = (i === 1) === side < 0, share = outside ? outer : 1 - outer, bite = Math.min(1, edge / 0.9);
-        const wide = Math.max(0.018, gear.waist * (1 - 0.82 * bite * clean));
-        const shift = Math.sign(d[o + a.edge]) * bite * (gear.waist / 2 - wide / 2) * clean;
-        place.set([d[b] + (fy / l) * shift, d[b + 1] - (fx / l) * shift, fx / l, fy / l], n * 4);
-        shape.set([(gear.length / 2) * (0.96 - 0.62 * clean * bite), wide / 2, Math.min(1, (0.30 + 0.45 * bite + 0.35 * softness) * (0.35 + 1.1 * share * load)), Math.min(1, slip * 2.2 + 0.1)], n * 4);
-        when[n++] = f;
-      }
+    this.begin(run.frames * 2); const S = e.schema.stride, when = this.frameOf;
+    for (let f = 0; f < run.frames; f++) { const from = this.n; this.press(e, run.data, f * S, gear, softness); for (let k = from; k < this.n; k++) when[k] = f; }
+    this.frameOf = when.slice(0, this.n);
+  }
+  /** Starts an empty record for riding by keyboard. */
+  startLive(gear: Num) { this.setRun(null as any, null, gear, 0); this.begin(40000); this.free = true; }
+  live(e: Engine, d: Float32Array, gear: Num, softness: number) { const from = this.n; this.press(e, d, 0, gear, softness); for (const a of [this.place, this.shape]) a.addUpdateRange(from * 4, (this.n - from) * 4), (a.needsUpdate = true); }
+  /** Both skis at one moment. */
+  private press(e: Engine, d: Float32Array, o: number, gear: Num, softness: number) {
+    const a = e.at; if (!d[o + a.contact] || d[o + a.box] || this.n + 2 > this.place.count) return;
+    const edge = Math.abs(d[o + a.edge]), slip = Math.abs(d[o + a.slip]), load = d[o + a.load], side = d[o + a.lean] > 0 ? 1 : -1, clean = Math.max(0, 1 - slip / 0.10), outer = d[o + a.outside];
+    for (let i = 0; i < 2; i++) {
+      const b = o + e.boneAt + (16 + i) * 7, qx = d[b + 3], qy = d[b + 4], qz = d[b + 5], qw = d[b + 6];
+      const fx = 2 * (qx * qy - qw * qz), fy = 1 - 2 * (qx * qx + qz * qz), l = Math.hypot(fx, fy) || 1;
+      const outside = (i === 1) === side < 0, share = outside ? outer : 1 - outer, bite = Math.min(1, edge / 0.9);
+      const wide = Math.max(0.018, gear.waist * (1 - 0.82 * bite * clean));
+      const shift = Math.sign(d[o + a.edge]) * bite * (gear.waist / 2 - wide / 2) * clean;
+      (this.place.array as Float32Array).set([d[b] + (fy / l) * shift, d[b + 1] - (fx / l) * shift, fx / l, fy / l], this.n * 4);
+      (this.shape.array as Float32Array).set([(gear.length / 2) * (0.96 - 0.62 * clean * bite), wide / 2, Math.min(1, (0.30 + 0.45 * bite + 0.35 * softness) * (0.35 + 1.1 * share * load)), Math.min(1, slip * 2.2 + 0.1)], this.n * 4);
+      this.n++;
     }
+  }
+  private begin(max: number) {
+    this.frameOf = new Float32Array(max); this.place = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.shape = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('place', new THREE.InstancedBufferAttribute(place.subarray(0, n * 4), 4)); g.setAttribute('shape', new THREE.InstancedBufferAttribute(shape.subarray(0, n * 4), 4));
-    g.instanceCount = n;
+    g.setAttribute('place', this.place); g.setAttribute('shape', this.shape); g.instanceCount = 1;
     const m = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending }) as any;
     m.blendEquation = THREE.MaxEquation; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor; m.blendEquationAlpha = THREE.MaxEquation; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneFactor; m.toneMapped = false;
     const P = T.attribute('place', 'vec4'), Q = T.attribute('shape', 'vec4'), c = T.positionGeometry.xy, reach = Q.y.mul(1.9).add(0.03);
@@ -57,11 +61,10 @@ export class Tracks {
     const v = T.varying(c.x.mul(reach)).abs(), half = T.varying(Q.y), u = T.varying(c.y).abs();
     const groove = T.smoothstep(half.add(0.008), half.sub(0.008).max(0), v).mul(T.smoothstep(1, 0.72, u)), berm = T.smoothstep(0.03, 0, v.sub(half.add(0.012)).abs()).mul(T.smoothstep(0.92, 0.6, u));
     m.colorNode = T.vec4(groove.mul(T.varying(Q.z)), berm.mul(T.varying(Q.z)), groove.mul(T.varying(Q.w)), 1); m.opacityNode = T.float(1);
-    this.mesh = new THREE.Mesh(g, m) as any; this.mesh!.frustumCulled = false; this.scene.add(this.mesh!);
-    this.frameOf = when.slice(0, n);
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.scene.add(this.mesh);
   }
   draw(r: THREE.WebGPURenderer, frame: number, x: number, y: number) {
-    let lo = 0, hi = this.frameOf.length;
+    let lo = this.free ? this.n : 0, hi = this.free ? this.n : this.frameOf.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (this.frameOf[m] <= frame) lo = m + 1; else hi = m; }
     const cx = Math.round(x), cy = Math.round(y);
     if (lo === this.last.n && cx === this.last.x && cy === this.last.y) return;

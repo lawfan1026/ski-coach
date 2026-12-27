@@ -131,6 +131,8 @@ export class Engine {
   }
   liveStart(x: number, y: number, speed: number, heading: number, switchStance = false) { this.x.sk_live_start(x, y, speed, heading, switchStance ? 1 : 0); }
   liveStep(dt: number, steer: number, brake: number, crouch: number, pop: boolean, spin: number) { return this.f32(this.x.sk_live_step(dt, steer, brake, crouch, pop ? 1 : 0, spin), this.schema.stride); }
+  /** Why the live ride ended, or an empty text. */
+  get liveCrash() { return this.text(this.x.sk_live_crash()); }
   /** Muscle work at the moment of the last live step. */
   liveEffort() { return this.f32(this.x.sk_live_effort(), this.schema.effort); }
 }

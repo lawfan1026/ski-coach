@@ -278,3 +278,4 @@ API(sk_live_step) const float* sk_live_step(double dt, double steer, double brak
   return G.out.data();
 }
 API(sk_live_effort) const float* sk_live_effort() { return G.effort.data(); }
+API(sk_live_crash) const char* sk_live_crash() { G.text = G.live ? G.live->live.crash : ""; return G.text.c_str(); }
