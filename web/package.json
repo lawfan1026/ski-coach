@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test 'test/*.test.ts'"
+    "test": "node --test 'test/*.test.ts'",
+    "pose": "node scripts/pose.mjs",
+    "postinstall": "node scripts/pose.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

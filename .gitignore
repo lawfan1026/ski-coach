@@ -6,3 +6,7 @@ dist/
 *.mp4
 *.mov
 *.insv
+# The body tracker is downloaded by "npm run pose".
+web/public/pose/
+# Your own height, weight and skis (see web/README.md).
+web/profile.json

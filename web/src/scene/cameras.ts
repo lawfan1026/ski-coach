@@ -29,6 +29,8 @@ export class Rig {
   moved = () => {};
   constructor(private slope: () => number, private ground: (x: number, y: number) => number) {}
   set(a: Angle) { this.angle = a; this.place = { ...START[a] }; this.moved(); }
+  /** Watches from a given side: 0 from further down the hill, 90 from the right of someone going down, 180 from further up. */
+  from(az: number, el: number) { this.place = { ...this.place, az, el: Math.min(60, Math.max(-5, el)), turn: 0 }; }
   nudge(az: number, el: number, zoom = 1) { if (this.angle === 'eyes') return; const p = this.place; p.az += az; p.el = Math.min(88, Math.max(-12, p.el + el)); p.dist = Math.min(60, Math.max(1.6, p.dist * zoom)); this.moved(); }
   attach(el: HTMLElement) {
     const on = new Map<number, [number, number]>();
