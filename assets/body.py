@@ -14,16 +14,19 @@ L = dict(thigh=.245*H, shin=.246*H, hipHalf=.052*H, pelvisUp=.060*H, spine=.105*
 WRIST = L['forearm'] - .072          # the engine's hand point is the middle of the grip
 
 # ---- Mesh -------------------------------------------------------------------
-V, faces, groups, g = [], [], {}, None
+V, faces, groups, g, UV, face_uv = [], [], {}, None, [], []
 for line in open(f'{src}/base.obj'):
     p = line.split()
     if not p: continue
     if p[0] == 'v': V.append([float(x) for x in p[1:4]])
+    elif p[0] == 'vt': UV.append([float(x) for x in p[1:3]])
     elif p[0] == 'g': g = p[1]
     elif p[0] == 'f':
         f = [int(x.split('/')[0]) - 1 for x in p[1:]]
         groups.setdefault(g, set()).update(f)
-        if g == 'body': faces.append(f if len(f) == 4 else f + [f[-1]])
+        if g == 'body':
+            t = [int(x.split('/')[1]) - 1 for x in p[1:]]
+            faces.append(f if len(f) == 4 else f + [f[-1]]); face_uv.append(t if len(t) == 4 else t + [t[-1]])
 V = np.array(V); faces = np.array(faces)
 def target(name, w):
     for line in open(f'{src}/{name}.target'):
@@ -121,5 +124,6 @@ X = np.zeros_like(V)
 for j, b in enumerate(BONES):
     M, t = T[b]; X += W[:, j:j + 1] * (V @ M.T + t)
 np.savez(out, V=X[:n_body], F=faces, W=W[:n_body], bones=BONES,
-         P=np.array([P[b] for b in BONES]), B=np.array([B[b] for b in BONES]), wrist=WRIST, H=H)
+         P=np.array([P[b] for b in BONES]), B=np.array([B[b] for b in BONES]), wrist=WRIST, H=H,
+         rest=V[:n_body] * sc, UV=np.array(UV), FT=np.array(face_uv), **{'j_' + k[6:]: V[sorted(v)].mean(0) * sc for k, v in groups.items() if k.startswith('joint-')})
 print('body', X[:n_body].min(0).round(2), X[:n_body].max(0).round(2), 'scale %.3f' % sc)

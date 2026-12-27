@@ -80,7 +80,7 @@ export class Surround {
   constructor(private world: World, private region: Region, private e: Engine, hill: Hill, spec: Num, private width: number, private length: number) {
     const at = hill.place ?? HOME; this.start = region.toLocal(at.lon, at.lat); this.bearing = (at.bearing * Math.PI) / 180; this.real = !!hill.place;
     this.drop = (e.height(0, length) - e.height(0, 0)) / length;
-    this.snow.hard.value = 0.5; this.snow.powder.value = 0.12; this.snow.crud.value = 0.25; this.snow.groomed.value = 0; this.snow.bumps.value = 0; this.snow.wet.value = spec.wet;
+    this.snow.hard.value = 0.5; this.snow.powder.value = 0.12; this.snow.crud.value = 0.42; this.snow.skied.value = 0.5; this.snow.groomed.value = 0; this.snow.bumps.value = 0; this.snow.wet.value = spec.wet;
     this.group.add(this.land(world.quality === 'low' ? 170 : 250));
     this.mean = undefined;
   }
@@ -95,6 +95,8 @@ export class Surround {
     const t = Math.min(1, d / 420), w = t * t * (3 - 2 * t); return base + (this.drop * (y - cy) * 0.9 + Math.sin(x * 0.021 + 1) * Math.sin(y * 0.017) * Math.min(6, d * 0.05)) * (1 - w) + real * w;
   }
   trees(x: number, y: number) { const a = this.world2real(x, y); return this.region.trees(a[0], a[1]); }
+  /** Metres above the sea. Lakes higher than the coast are frozen under snow in winter. */
+  private altitude(x: number, y: number) { const a = this.world2real(x, y); return this.region.height(a[0], a[1]); }
 
   private land(n: number) {
     const P = new Float32Array(n * n * 3), C = new Float32Array(n * n * 2), I = new Uint32Array((n - 1) * (n - 1) * 6), W = this.width / 2, L = this.length / 2;
@@ -104,15 +106,17 @@ export class Surround {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const k = j * n + i, x = X[i], y = Y[j] + L; let c = this.trees(x, y), z = this.height(x, y);
       const out = Math.max(Math.abs(x) - W, Math.abs(y - L) - L); if (out < 0) z -= Math.min(2.5, -out * 0.35);
-      P[3 * k] = x; P[3 * k + 1] = z; P[3 * k + 2] = -y; C[2 * k] = Math.max(0, c); C[2 * k + 1] = c < 0 ? 1 : 0;
+      P[3 * k] = x; P[3 * k + 1] = z; P[3 * k + 2] = -y; C[2 * k] = Math.max(0, c); C[2 * k + 1] = c < 0 && this.altitude(x, y) < 40 ? 1 : 0;
     }
     let q = 0; for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; I[q++] = a; I[q++] = b; I[q++] = c; I[q++] = b; I[q++] = d; I[q++] = c; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('cover', new THREE.BufferAttribute(C, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeVertexNormals();
     const hill = T.vec2(T.positionWorld.x, T.positionWorld.z.negate()), N = T.normalWorldGeometry, m = snowMaterial(this.world, this.snow, N, null, hill, T.float(0)), cover = T.attribute('cover', 'vec2');
     const { noise } = noises(), rough = T.texture(noise, hill.div(190)), rough2 = T.texture(noise, hill.div(37)), dist = T.positionWorld.sub(T.cameraPosition).length();
     // Bare rock on faces too steep to hold snow; the far forest is a dark, uneven nap.
-    const rock = T.smoothstep(0.72, 0.58, N.y.add(rough.b.sub(0.5).mul(0.34)).add(rough2.b.sub(0.5).mul(0.22))), wood = T.smoothstep(0.30, 0.62, cover.x.add(rough2.b.sub(0.5).mul(0.55)).add(rough.b.sub(0.5).mul(0.3))).mul(T.smoothstep(240, 520, dist)), sea = cover.y;
-    const forest = T.mix(T.vec3(0.030, 0.043, 0.040), T.vec3(0.20, 0.23, 0.25), T.smoothstep(0.45, 0.72, rough2.a.mul(0.5).add(T.texture(noise, hill.div(61)).b.mul(0.5)))), stone = T.mix(T.vec3(0.10, 0.10, 0.105), T.vec3(0.23, 0.22, 0.21), rough2.a);
+    const rock = T.smoothstep(0.69, 0.55, N.y.add(rough.b.sub(0.5).mul(0.26)).add(rough2.b.sub(0.5).mul(0.16))), wood = T.smoothstep(0.26, 0.60, cover.x.add(rough2.b.sub(0.5).mul(0.42)).add(rough.b.sub(0.5).mul(0.34))).mul(T.smoothstep(0.14, 0.38, cover.x)).mul(T.smoothstep(160, 620, dist)), sea = cover.y;
+    // One dark crown per few metres up close; far away they blend into an even, slightly broken cloth.
+    const tint = T.texture(noise, hill.div(7.3)), wide = T.texture(noise, hill.div(830)), broad = T.texture(noise, hill.div(3100)), here = T.smoothstep(3200, 900, dist), blur = T.smoothstep(1500, 300, dist), crown = tint.b.sub(0.5).mul(1.5).mul(blur).add(rough2.a.sub(0.5).mul(0.9).mul(blur.mul(0.7).add(0.3)).mul(here)).add(rough.a.sub(0.5).mul(0.5).mul(here)).add(wide.b.sub(0.5).mul(0.5)).add(broad.b.sub(0.5).mul(0.6)).add(0.46);
+    const forest = T.mix(T.vec3(0.018, 0.034, 0.028), T.vec3(0.235, 0.275, 0.300), T.clamp(crown, 0, 1).pow(1.6)), stone = T.mix(T.vec3(0.10, 0.10, 0.105), T.vec3(0.23, 0.22, 0.21), rough2.a);
     m.colorNode = T.mix(T.mix(T.mix(m.colorNode, stone, rock), forest, wood), T.vec3(0.035, 0.060, 0.075), sea);
     m.emissiveNode = m.emissiveNode.mul(T.max(T.max(rock, wood), sea).oneMinus()); m.roughnessNode = T.mix(T.mix(m.roughnessNode, 0.95, T.max(rock, wood)), 0.12, sea);
     const inX = T.positionWorld.x.abs().sub(W - 0.8), inY = hill.y.sub(L).abs().sub(L - 0.8); m.maskNode = T.max(inX, inY).greaterThan(0);

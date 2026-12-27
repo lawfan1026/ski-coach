@@ -12,6 +12,8 @@ const keepOut = () => T.mrt({ normal: T.vec4(0), velocity: T.vec4(0) });
 
 export class Spray {
   mesh: THREE.Mesh;
+  /** How much sun reaches the spray: less among trees. */
+  shade = T.uniform(1);
   private clock = T.uniform(0); private g = new THREE.InstancedBufferGeometry(); private born: THREE.InstancedBufferAttribute; private push: THREE.InstancedBufferAttribute; private n = 0; private seed = 7;
   constructor(world: World, layer: number, private max: number) {
     const g = this.g; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -22,7 +24,8 @@ export class Spray {
     const at = b.xyz.add(v.xyz.mul(run)).sub(T.vec3(0, fall, 0)), right = T.normalize(T.cross(T.vec3(0, 1, 0), T.cameraPosition.sub(at))), up = T.normalize(T.cross(T.cameraPosition.sub(at), right)), r = size.mul(T.mix(0.45, 1.6, T.sqrt(k.clamp(0, 1)))).mul(live), a0 = b.x.mul(37).add(b.z.mul(91)), c = T.cos(a0), s = T.sin(a0), q = T.positionGeometry;
     m.positionNode = placed(at.add(right.mul(q.x.mul(c).sub(q.y.mul(s)).mul(r))).add(up.mul(q.x.mul(s).add(q.y.mul(c)).mul(r))));
     soft ??= puff(); const tex = T.texture(soft, T.uv()).a, kk = T.varying(k), big = T.varying(T.smoothstep(0.03, 0.30, size)), toSun = T.normalize(T.positionWorld.sub(T.cameraPosition)).dot(world.u.sunDir), glow = T.pow(T.clamp(toSun, 0, 1), 6).mul(1.6).add(0.62);
-    m.colorNode = world.u.sunLight.mul(0.235).mul(glow).add(world.u.skyLight.mul(0.75)); m.opacityNode = tex.mul(T.mix(0.85, 0.20, big)).mul(T.smoothstep(1, 0.35, kk)).mul(T.smoothstep(0, 0.06, kk)); m.mrtNode = keepOut(); m.fog = true;
+    const sun = T.mix(world.u.sunLight, T.vec3(T.luminance(world.u.sunLight)), 0.65);
+    m.colorNode = sun.mul(0.19).mul(glow).mul(this.shade).add(world.u.skyLight.mul(1.15)); m.opacityNode = tex.mul(T.mix(0.85, 0.20, big)).mul(T.smoothstep(1, 0.35, kk)).mul(T.smoothstep(0, 0.06, kk)); m.mrtNode = keepOut(); m.fog = true;
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.layers.set(layer); this.mesh.renderOrder = 5;
   }
   private rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }

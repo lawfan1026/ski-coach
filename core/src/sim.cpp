@@ -283,7 +283,7 @@ Frame Sim::step(double dt, const Input* in) {
 
     // Pop: settle, then drive up so the legs finish extending at the lip.
     double push = 0;
-    const double kPop = 0.30, vPop = 1.75 * tech.pop * std::sqrt(body.strength);
+    const double kPop = 0.26, vPop = 1.45 * tech.pop * std::sqrt(body.strength);
     bool popping = false;
     if (T.spec.jump.on && !launched) {
       double tl = toLip / std::max(1.0, vh) - tech.popEarly;
@@ -309,9 +309,9 @@ Frame Sim::step(double dt, const Input* in) {
     peakAhead = peakK;
     double pk = std::min(std::atan(peakK * vh * vh / kG), maxLean);
     leanPeak = approach(leanPeak, std::max(pk, std::fabs(phi)), 0.18, h);
-    double height = lerp(cosLean, std::cos(std::max(leanPeak, std::fabs(phi))), 0.8);
+    double height = lerp(cosLean, std::cos(std::max(leanPeak, std::fabs(phi))), 0.5);
 
-    double wantZ = std::min(stance, 0.96 * legMax) * std::max(height, 0.50) + lerp(hereR, soft, A);
+    double wantZ = std::min(stance, (tricks ? 0.96 : 0.92) * legMax) * std::max(height, 0.50) + lerp(hereR, soft, A) - 0.55 * T.snow.sink;   // the skis ride below the surface in soft snow
     // Seeing the bump coming: keep enough bend in hand for the next top and enough reach for the next hole.
     if (!tricks && rough) {
       double lo = -9, hi = 9;

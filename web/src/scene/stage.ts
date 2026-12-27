@@ -28,12 +28,12 @@ export class Stage {
     const stand = this.stand(land, g), forest = await Forest.create(w, stand);
     for (const o of old) o?.dispose(); if (this.things) { this.things.removeFromParent(); this.things.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); }); }
     this.ground = g; this.land = land; this.forest = forest; this.things = props(e, this.spec, land, hill.place ? region : null); w.scene.add(g.group, land.group, forest.group, this.things); w.shadow.redraw();
-    w.setWeather(w.weather); this.setSnowfall(w.weather === 'storm'); this.runs = [null, null];
+    for (const s of this.sprays) s.shade.value = this.spec.treeSpacing ? 0.3 : 1; w.setWeather(w.weather); this.setSnowfall(w.weather === 'storm'); this.runs = [null, null];
   }
   setSnowfall(on: boolean) { if (on && !this.flakes) this.world.scene.add((this.flakes = snowfall(this.world))); if (this.flakes) this.flakes.visible = on; }
   private stand(land: Surround, g: Ground): Stand {
     const near: number[] = [], mid: number[] = [], far: number[] = [], own = this.engine.trees(), W = g.width / 2, L = g.length, q = this.world.quality, rnd = random(11), cap = q === 'high' ? [420, 1500, 16000] : q === 'medium' ? [200, 900, 9000] : [70, 400, 4500];
-    for (let i = 0; i < own.length; i += 4) (near.length < cap[0] * 4 ? near : mid).push(own[i], this.engine.height(own[i], own[i + 1]) - 0.15, -own[i + 1], own[i + 3]);
+    for (let i = 0; i < own.length; i += 4) (near.length < cap[0] * 4 ? near : mid).push(own[i], this.engine.height(own[i], own[i + 1]) - 0.15, -own[i + 1], -own[i + 3]);
     // Walk outward ring by ring so the closest trees get the most detail.
     for (const [step, from, to] of [[5.2, 0, 60], [6.0, 60, 190], [8.5, 190, 520], [14, 520, 1300]] as const) for (let y = -to; y < L + to; y += step) for (let x = -W - to; x < W + to; x += step) {
       const px = x + (rnd() - 0.5) * step * 0.85, py = y + (rnd() - 0.5) * step * 0.85, k = rnd(), h = rnd(), d = Math.max(Math.abs(px) - W, -py, py - L); if (d < Math.max(1.5, from) || d >= to) continue;
@@ -46,6 +46,7 @@ export class Stage {
     const key = JSON.stringify([body, gear]); if (key === this.made) return; this.made = key;
     for (const s of [...this.skiers, ...this.sprays]) s.dispose();
     this.skiers = await Promise.all([1, 2].map((l) => Skier.create(this.world, this.engine, body, gear, l))); this.sprays = [1, 2].map((l) => new Spray(this.world, l, this.world.quality === 'low' ? 5000 : 14000));
+    for (const s of this.sprays) s.shade.value = this.spec.treeSpacing ? 0.3 : 1;
     for (const s of this.skiers) this.world.scene.add(s.group); for (const s of this.sprays) this.world.scene.add(s.mesh);
   }
   get loose() { const s = this.spec; return Math.min(1, 0.16 + (1 - s.hardness) * 0.25 + s.powder * 2.2 + s.crud * 0.3); }

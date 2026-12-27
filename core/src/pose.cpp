@@ -226,9 +226,8 @@ Pose Poser::pose(const Frame& f, const Path* line, double pitchGiven) {
   // The boot fixes how far the shin can tip, so hip position follows from the trunk's pitch.
   Vec3 pel = f.com - e * 0.05 * S.H / 1.78, pSpine, pChest;
   Basis bp, bs, bc;
-  double wantShin = rad(13 + 9 * flex + 60 * clampd(f.cop, -0.25, 0.20));
-  if (air) wantShin = rad(12);
-  double lo = rad(8), hi = rad(48), pitch = rad(24 + 22 * flex);
+  double wantShin = rad(22 + 13 * flex + 45 * clampd(f.cop, -0.25, 0.20));
+  double lo = rad(air || T.spec.jump.on ? 8 : 14), hi = rad(34 + 22 * flex), pitch = rad(24 + 22 * flex);
   auto shinAngle = [&]() {
     double a = 0;
     for (int i = 0; i < 2; i++) {
@@ -241,6 +240,10 @@ Pose Poser::pose(const Frame& f, const Path* line, double pitchGiven) {
   };
   if (pitchGiven >= 0) {
     pitch = rad(pitchGiven);
+    P.comError = solve(pitch, pel, bp, bs, bc, pSpine, pChest);
+  } else if (air) {
+    // Nothing to balance against: the trunk just stays quiet over the feet.
+    pitch = rad(25 + 24 * flex);
     P.comError = solve(pitch, pel, bp, bs, bc, pSpine, pChest);
   } else for (int it = 0; it < 11; it++) {
     Vec3 q = pel;

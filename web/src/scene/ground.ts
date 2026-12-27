@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import type { Engine, Num, Run } from '../engine';
 import type { World } from './world';
-import { surfaceNoise, whiteNoise } from './textures';
+import { skiLines, surfaceNoise, whiteNoise } from './textures';
 import { placed } from './forest';
 import { T } from './tsl';
 
@@ -79,23 +79,26 @@ export class Tracks {
   dispose() { this.near.dispose(); this.far.dispose(); this.setRun(null as any, null, {}, 0); }
 }
 
-let shared: { noise: THREE.Texture; white: THREE.Texture } | undefined;
-export const noises = () => (shared ??= { noise: surfaceNoise(), white: whiteNoise() });
+let shared: { noise: THREE.Texture; white: THREE.Texture; lines: THREE.Texture } | undefined;
+export const noises = () => (shared ??= { noise: surfaceNoise(), white: whiteNoise(), lines: skiLines() });
 
 /** Settings of the snow surface, shared by the hill and the land around it. */
 export function snowUniforms() {
-  return { hard: T.uniform(0.5), powder: T.uniform(0), crud: T.uniform(0), groomed: T.uniform(1), bumps: T.uniform(0), depth: T.uniform(0.05), wet: T.uniform(0) };
+  return { hard: T.uniform(0.5), powder: T.uniform(0), crud: T.uniform(0), groomed: T.uniform(1), bumps: T.uniform(0), depth: T.uniform(0.05), wet: T.uniform(0), skied: T.uniform(0) };
 }
 type SnowU = ReturnType<typeof snowUniforms>;
 
 /** Builds the look of snow. `shape` gives height and slope from a map; `track` gives what skis have done to it. */
 export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null | ((xy: any) => any), xy: any, relief: any) {
-  const { noise, white } = noises(), m = new THREE.MeshStandardNodeMaterial() as any, u = world.u;
+  const { noise, white, lines } = noises(), m = new THREE.MeshStandardNodeMaterial() as any, u = world.u;
   const n = (scale: number, turn = 0) => { const c = Math.cos(turn), k = Math.sin(turn), p = T.vec2(xy.x.mul(c).sub(xy.y.mul(k)), xy.x.mul(k).add(xy.y.mul(c))); return T.texture(noise, p.div(scale)); };
   const soft = T.clamp(s.powder.mul(3).add(s.crud.mul(0.6)), 0, 1), big = n(23, 0.4), mid = n(6.1, 1.1), fine = n(1.35, 2.0), grain = n(0.24, 0.7);
   const un = (t: any) => t.rg.mul(2).sub(1);
   // Wind and chop at each size, stronger where the snow is soft or cut up.
-  let slope = un(mid).mul(T.mix(0.035, 0.10, soft).add(s.crud.mul(0.16))).add(un(fine).mul(T.mix(0.05, 0.05, soft).add(s.crud.mul(0.24)).add(s.hard.mul(0.03)))).add(un(grain).mul(T.mix(0.075, 0.05, soft)));
+  let slope = un(mid).mul(T.mix(0.035, 0.10, soft).add(s.crud.mul(0.16))).add(un(fine).mul(T.mix(0.05, 0.05, soft).add(s.crud.mul(0.24)).add(s.hard.mul(0.03)))).add(un(grain).mul(T.mix(0.075, 0.05, soft))).add(un(big).mul(s.crud.mul(0.10).add(s.powder.mul(0.25)).add(0.022)));
+  // Lines left by everyone who skied here before; they are pressed smooth, so they also catch the light.
+  const old = T.texture(lines, xy.add(un(big).mul(1.6)).div(T.vec2(24, 48))), older = T.texture(lines, xy.add(un(mid).mul(0.7)).mul(T.vec2(-1, 1)).div(T.vec2(29, 61)).add(0.37)), worn = s.skied.mul(T.smoothstep(0.25, 0.65, big.a.mul(0.6).add(0.25)));
+  slope = slope.add(old.rg.mul(2).sub(1).mul(1.5).add(older.rg.mul(2).sub(1).mul(1.0)).mul(worn));
   // Groomer ridges run down the hill; they fade before they would shimmer.
   const pitch = 0.05, w = T.fwidth(xy.x).div(pitch), lane = T.fract(xy.x.div(5.6).add(0.31)), seam = T.smoothstep(0.012, 0.0, lane.sub(0.5).abs());
   const ridge = T.cos(xy.x.div(pitch).mul(Math.PI * 2)).mul(T.smoothstep(0.55, 0.12, w)).mul(s.groomed).mul(T.mix(0.7, 1, mid.a)).mul(T.smoothstep(0.22, 0.05, relief.abs()));
@@ -116,7 +119,7 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   const deep = T.clamp(cut.mul(s.depth.mul(7)).mul(0.5), 0, 0.6), low = T.smoothstep(0.02, -0.35, relief).mul(0.22);
   const swath = T.smoothstep(0.49, 0.51, T.fract(xy.x.div(11.2))).sub(0.5).mul(0.016).mul(s.groomed);
   let albedo = T.mix(T.vec3(0.905, 0.925, 0.955), T.vec3(0.62, 0.76, 0.86), ice.mul(0.75)).mul(T.mix(1, 0.965, fine.b)).add(swath);
-  albedo = albedo.mul(T.mix(T.vec3(1), T.vec3(0.70, 0.82, 0.97), deep.add(low))).mul(T.mix(1, 1.03, lump));
+  albedo = albedo.mul(T.mix(1, 0.93, old.b.max(older.b.mul(0.6)).mul(worn))).mul(T.mix(T.vec3(1), T.vec3(0.70, 0.82, 0.97), deep.add(low))).mul(T.mix(1, 1.03, lump));
   m.colorNode = albedo;
   m.roughnessNode = T.clamp(T.mix(T.float(0.82), T.mix(0.42, 0.20, grain.b), ice).sub(polish.mul(0.16).mul(s.hard)).sub(s.wet.mul(0.25)), 0.12, 1);
   m.metalnessNode = T.float(0);
@@ -124,11 +127,11 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   const L = u.sunDir, wrap = T.clamp(N.dot(L).add(0.42).div(1.42), 0, 1).sub(T.clamp(N.dot(L), 0, 1)).max(0);
   const V = T.normalize(T.cameraPosition.sub(T.positionWorld)), H = T.normalize(V.add(L)), dist = T.cameraPosition.sub(T.positionWorld).length();
   // Sparkle: a few crystals in each cell are tilted just right to flash.
-  const flash = (cell: number, near: number, far: number) => { const q = T.texture(white, T.floor(xy.div(cell)).add(0.5).div(256)), f = T.normalize(q.xyz.sub(0.5).mul(vec(1.5)).add(N)); return T.pow(T.clamp(f.dot(H), 0, 1), 900).mul(T.step(0.80, q.w)).mul(T.smoothstep(near, near * 1.6, dist).mul(T.smoothstep(far, far * 0.6, dist))); };
+  const flash = (cell: number, near: number, far: number) => { const q = T.texture(white, T.floor(xy.div(cell)).add(0.5).div(256)), f = T.normalize(q.xyz.sub(0.5).mul(vec(1.5)).add(N)); return T.pow(T.clamp(f.dot(H), 0, 1), 900).mul(T.step(0.90, q.w)).mul(T.smoothstep(near, near * 1.6, dist).mul(T.smoothstep(far, far * 0.6, dist))); };
   const vec = (k: number) => T.vec3(k, k * 0.6, k);
   const glint = flash(0.006, 0.1, 5).add(flash(0.016, 3, 14)).add(flash(0.045, 9, 38)).mul(T.mix(1, 0.3, s.wet)).mul(ice.oneMinus());
   const lit = T.clamp(N.dot(L).mul(6), 0, 1);
-  m.emissiveNode = albedo.mul(T.vec3(0.62, 0.80, 1.0)).mul(u.sunLight).mul(wrap).mul(0.055).add(u.sunLight.mul(glint).mul(lit).mul(14));
+  m.emissiveNode = albedo.mul(T.vec3(0.62, 0.80, 1.0)).mul(u.sunLight).mul(wrap).mul(0.036).add(u.sunLight.mul(glint).mul(lit).mul(9));
   return m;
 }
 
@@ -154,7 +157,7 @@ export class Ground {
     }
     this.map = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat, THREE.HalfFloatType); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; this.map.needsUpdate = true;
     const s = this.snow, moguls = Math.min(1, spec.mogulHeight * 2);
-    s.hard.value = spec.hardness; s.powder.value = spec.powder; s.crud.value = Math.max(spec.crud, Math.min(0.5, spec.roughness * 4)); s.bumps.value = moguls; s.wet.value = spec.wet;
+    s.hard.value = spec.hardness; s.powder.value = spec.powder; s.crud.value = Math.max(spec.crud, Math.min(0.5, spec.roughness * 4)); s.bumps.value = moguls; s.wet.value = spec.wet; s.skied.value = spec.powder > 0.08 ? 0 : spec.treeSpacing > 0 ? 0.6 : 0.45 + spec.crud * 0.6;
     s.groomed.value = Math.max(0, 1 - spec.powder * 14 - spec.crud * 3 - moguls * 4 - spec.roughness * 8 - (spec.treeSpacing > 0 ? 1 : 0) - Math.max(0, spec.hardness - 0.8) * 3);
     s.depth.value = 0.012 + 0.05 * (1 - spec.hardness) ** 2 + 0.55 * spec.powder + 0.05 * spec.crud;
     // Broad mesh in strips, so what is off screen is skipped.

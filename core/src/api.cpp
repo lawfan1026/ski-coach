@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include "skicore/coach.h"
+#include "skicore/muscles.h"
 #include "skicore/pose.h"
 
 #if defined(__wasm__)
@@ -57,8 +58,10 @@ const char* const kFrame[] = {
   "kneeL", "kneeR", "hip", "shinL", "shinR", "trunk", "angulation", "counter", "plantL", "plantR", "gazeX", "gazeY", "gazeZ", "comError", "snowNX", "snowNY", "snowNZ"};
 constexpr int kFixed = int(sizeof(kFrame) / sizeof(kFrame[0]));
 constexpr int kStride = kFixed + BoneCount * 7;
+// Effort of every muscle (left, then right), then whether each is shortening or being stretched, joint forces and bracing.
+constexpr int kEffort = 4 * MuscleCount + kJoints + 1;
 
-struct Slot { Technique tech; Run run; std::vector<float> data; std::vector<double> metrics; std::vector<float> line; };
+struct Slot { Technique tech; Run run; std::vector<float> data; std::vector<double> metrics; std::vector<float> line, effort; };
 
 struct State {
   Terrain terrain;
@@ -68,10 +71,11 @@ struct State {
   std::unique_ptr<Search> search;
   std::unique_ptr<Sim> live;
   std::unique_ptr<Poser> livePoser;
+  std::unique_ptr<Muscles> liveMuscles;
   Technique liveTech;
   double liveTrunk = -1;
   std::vector<double> scratch;
-  std::vector<float> out, trees, gates;
+  std::vector<float> out, trees, gates, effort;
   std::string text;
 } G;
 
@@ -89,6 +93,13 @@ void write(const Frame& f, const Pose& p, float* o) {
     Quat q = b.b.quat();
     put(q.x); put(q.y); put(q.z); put(q.w);
   }
+}
+
+void write(const Effort& e, float* o) {
+  for (double v : e.level) *o++ = float(v);
+  for (double v : e.rate) *o++ = float(v);
+  for (double v : e.joint) *o++ = float(v);
+  *o = float(e.brace);
 }
 
 template <class T, size_t N> void load(T& t, const Field<T> (&f)[N], const double* v) { for (size_t i = 0; i < N; i++) t.*(f[i].at) = v[i]; }
@@ -128,7 +139,11 @@ API(sk_schema) const char* sk_schema() {
   s += "],\"stride\":" + std::to_string(kStride) + ",\"bones\":" + std::to_string(int(BoneCount)) + ",\"faults\":[";
   bool first = true;
   for (auto& f : faults()) { s += std::string(first ? "" : ",") + "{\"id\":\"" + f.id + "\",\"skills\":" + std::to_string(f.skills) + "}"; first = false; }
-  s += "],\"skeleton\":{";
+  s += "],\"muscles\":[";
+  for (int i = 0; i < MuscleCount; i++) s += (i ? ",\"" : "\"") + std::string(muscleId(i)) + "\"";
+  s += "],\"joints\":[";
+  for (int i = 0; i < kJoints; i++) s += (i ? ",\"" : "\"") + std::string(jointId(i)) + "\"";
+  s += "],\"effort\":" + std::to_string(kEffort) + ",\"skeleton\":{";
   Skeleton k(1.78);
   auto kv = [&](const char* n, double v, bool last = false) { char b[64]; std::snprintf(b, 64, "\"%s\":%.5f%s", n, v, last ? "" : ","); s += b; };
   kv("thigh", k.thigh); kv("shin", k.shin); kv("ankle", k.ankle); kv("hipHalf", k.hipHalf); kv("pelvisUp", k.pelvisUp); kv("spine", k.spine); kv("chest", k.chest);
@@ -146,7 +161,7 @@ API(sk_spec) void sk_spec(const double* v) {
   FLAGS(X)
 #undef X
   s.seed = uint32_t(*v++);
-  G.search.reset(); G.live.reset(); G.livePoser.reset();
+  G.search.reset(); G.live.reset(); G.livePoser.reset(); G.liveMuscles.reset();
   G.terrain.build(s);
 }
 API(sk_import) void sk_import(const float* h, int w, int l) { if (w > 1 && l > 1) G.terrain.importHeights(h, w, l); else G.terrain.clearImport(); }
@@ -216,6 +231,9 @@ API(sk_run) int sk_run(int slot, int skill, double pace, double spin, double box
   s.data.resize(s.run.frames.size() * size_t(kStride));
   std::vector<Pose> all = p.poses(s.run);
   for (size_t i = 0; i < all.size(); i++) write(s.run.frames[i], all[i], s.data.data() + i * size_t(kStride));
+  std::vector<Effort> work = Muscles(G.terrain, G.body, G.gear).run(s.run, all);
+  s.effort.resize(work.size() * size_t(kEffort));
+  for (size_t i = 0; i < work.size(); i++) write(work[i], s.effort.data() + i * size_t(kEffort));
   save(s.run.m, kMetrics, s.metrics);
   s.metrics.push_back(s.run.m.turns);
   s.metrics.push_back(s.run.m.finished);
@@ -225,6 +243,7 @@ API(sk_run) int sk_run(int slot, int skill, double pace, double spin, double box
   return int(s.run.frames.size());
 }
 API(sk_frames) const float* sk_frames(int slot) { return G.slot[slot & 3].data.data(); }
+API(sk_effort) const float* sk_effort(int slot) { return G.slot[slot & 3].effort.data(); }
 API(sk_metrics) const double* sk_metrics(int slot) { return G.slot[slot & 3].metrics.data(); }
 API(sk_crash) const char* sk_crash(int slot) { return G.slot[slot & 3].run.m.crash; }
 API(sk_line) const float* sk_line(int slot) { return G.slot[slot & 3].line.data(); }
@@ -241,6 +260,7 @@ API(sk_live_start) void sk_live_start(double x, double y, double speed, double h
   G.live->setLine(nullptr, nullptr);
   G.live->reset(x, y, speed, heading);
   G.livePoser = std::make_unique<Poser>(G.terrain, G.body, G.gear, G.liveTech);
+  G.liveMuscles = std::make_unique<Muscles>(G.terrain, G.body, G.gear);
 }
 API(sk_live_step) const float* sk_live_step(double dt, double steer, double brake, double crouch, int pop, double spin) {
   G.out.assign(size_t(kStride), 0.f);
@@ -251,6 +271,10 @@ API(sk_live_step) const float* sk_live_step(double dt, double steer, double brak
   G.livePoser->track(f);
   double lean = G.livePoser->pose(f, nullptr).trunk;
   G.liveTrunk = G.liveTrunk < 0 ? lean : G.liveTrunk + (lean - G.liveTrunk) * (1 - std::exp(-dt / 0.12));
-  write(f, G.livePoser->pose(f, nullptr, G.liveTrunk), G.out.data());
+  Pose p = G.livePoser->pose(f, nullptr, G.liveTrunk);
+  write(f, p, G.out.data());
+  G.effort.resize(size_t(kEffort));
+  write(G.liveMuscles->step(f, p, dt), G.effort.data());
   return G.out.data();
 }
+API(sk_live_effort) const float* sk_live_effort() { return G.effort.data(); }

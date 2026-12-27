@@ -63,3 +63,18 @@ export function puff(size = 128) {
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
+
+/** Old ski lines on a 24 by 48 metre tile that repeats: slope in red and green, pressed snow in blue. */
+export function skiLines() {
+  const W = 1024, H = 2048, h = new Float32Array(W * H), px = new Uint8Array(W * H * 4); let seed = 3; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let k = 0; k < 11; k++) {
+    // Whole waves only, so each line meets itself where the tile repeats.
+    const x0 = rnd() * W, a = 30 + rnd() * 95, waves = 2 + Math.floor(rnd() * 4), p = rnd() * 6.283, b = rnd() * 40, q = rnd() * 6.283, gap = 11 + rnd() * 8, deep = 0.45 + rnd() * 0.55, skid = rnd();
+    for (let y = 0; y < H; y++) {
+      const t = (y / H) * 6.2832, x = x0 + a * Math.sin(t * waves + p) + b * Math.sin(t + q), turn = Math.abs(Math.sin(t * waves + p)), wide = 1.1 + 2.6 * skid * turn;
+      for (const s of [-gap / 2, gap / 2]) for (let i = Math.floor(x + s - 6); i <= x + s + 6; i++) { const d = Math.abs(i - x - s), v = -deep * (0.35 + 0.65 * turn) * Math.max(0, Math.min(1, wide - d)) + 0.35 * deep * Math.max(0, 1 - Math.abs(d - wide - 1.2) / 1.2), o = y * W + (((i % W) + W) % W); if (Math.abs(v) > Math.abs(h[o])) h[o] = v; }
+    }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * W + x, dx = h[y * W + ((x + 1) % W)] - h[y * W + ((x + W - 1) % W)], dy = h[((y + 1) % H) * W + x] - h[((y + H - 1) % H) * W + x]; px[4 * o] = 127.5 + 100 * dx; px[4 * o + 1] = 127.5 + 100 * dy; px[4 * o + 2] = 255 * Math.max(0, -h[o]); px[4 * o + 3] = 255; }
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}

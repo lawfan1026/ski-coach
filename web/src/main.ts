@@ -17,7 +17,7 @@ stage.setRuns(run, null, DEFAULT_GEAR); if (q.get('w')) { world.setWeather(q.get
   const f = Math.min(run.frames - 2, Math.round(o.t * 120));
   world.resize(o.w, o.h, 1); stage.show([f, 0]); const s = stage.skiers[0];
   const c = world.views[0].camera, a = o.az * Math.PI / 180, el = o.el * Math.PI / 180, to = s.feet.clone().add(new THREE.Vector3(0, o.up ?? .8, 0));
-  c.position.copy(to).add(new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el)).multiplyScalar(o.d)); c.lookAt(to);
+  c.position.copy(to).add(new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el)).multiplyScalar(o.d)); c.position.y = Math.max(c.position.y, stage.land.height(c.position.x, -c.position.z) + 0.5); c.lookAt(to);
   let url = ''; const n = o.n ?? 4; for (let i = 0; i < n; i++) { world.render(1 / 60); url = i === n - 1 ? canvas.toDataURL('image/jpeg', .92) : ''; await new Promise((r) => requestAnimationFrame(r)); }
   log('shot'); return url;
 };
