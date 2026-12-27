@@ -39,13 +39,15 @@ export class Stage {
     this.ground = g; this.land = land; this.forest = forest; this.things = props(e, this.spec, land, hill.place ? region : null); w.scene.add(g.group, land.group, forest.group, this.things); w.shadow.redraw();
     for (const s of this.sprays) s.shade.value = this.spec.treeSpacing ? 0.3 : 1; w.setWeather(w.weather); this.setSnowfall(w.weather === 'storm'); this.runs = [null, null];
   }
+  /** Plants the trees again after some were added or taken away. */
+  async replant() { const f = await Forest.create(this.world, this.stand(this.land, this.ground)); this.forest?.dispose(); this.forest = f; this.world.scene.add(f.group); this.world.shadow.redraw(); }
   setSnowfall(on: boolean) { if (on && !this.flakes) this.world.scene.add((this.flakes = snowfall(this.world))); if (this.flakes) this.flakes.visible = on; }
   private stand(land: Surround, g: Ground): Stand {
-    const near: number[] = [], mid: number[] = [], far: number[] = [], own = this.engine.trees(), W = g.width / 2, L = g.length, q = this.world.quality, rnd = random(11), cap = q === 'high' ? [420, 1500, 16000] : q === 'medium' ? [200, 900, 9000] : [70, 400, 4500];
+    const near: number[] = [], mid: number[] = [], far: number[] = [], own = this.engine.trees(), W = g.width / 2, L = g.length, q = this.world.quality, rnd = random(11), open = land.made && !this.spec.treeSpacing, cap = q === 'high' ? [420, 1500, 16000] : q === 'medium' ? [200, 900, 9000] : [70, 400, 4500];
     for (let i = 0; i < own.length; i += 4) (near.length < cap[0] * 4 ? near : mid).push(own[i], this.engine.height(own[i], own[i + 1]) - 0.15, -own[i + 1], -own[i + 3]);
     // Walk outward ring by ring so the closest trees get the most detail.
     for (const [step, from, to] of [[5.2, 0, 60], [6.0, 60, 190], [8.5, 190, 520], [14, 520, 1300]] as const) for (let y = -to; y < L + to; y += step) for (let x = -W - to; x < W + to; x += step) {
-      const px = x + (rnd() - 0.5) * step * 0.85, py = y + (rnd() - 0.5) * step * 0.85, k = rnd(), h = rnd(), d = Math.max(Math.abs(px) - W, -py, py - L); if (d < Math.max(1.5, from) || d >= to) continue;
+      const px = x + (rnd() - 0.5) * step * 0.85, py = y + (rnd() - 0.5) * step * 0.85, k = rnd(), h = rnd(), d = Math.max(Math.abs(px) - W, -py, py - L); if (d < Math.max(1.5, from) || d >= to || (open && Math.abs(px) < 28 && py > -30 && py < L + 30)) continue;
       const c = land.trees(px, py); if (k > c * 1.05 - 0.12) continue; const z = land.height(px, py), tall = 7 + 11 * h * h + 4 * c, o = [px, z - 0.25, -py, tall];
       if (d < 45 && near.length < cap[0] * 4) near.push(...o); else if (d < 170 && mid.length < cap[1] * 4) mid.push(...o); else if (far.length < cap[2] * 4) far.push(...o);
     }

@@ -86,6 +86,8 @@ export class Surround {
   }
   private mean?: Float32Array;
   private edge(x: number, y: number) { const m = (this.mean ??= this.e.mean()), nx = this.e.nx, ny = this.e.ny, c = this.e.info.cell, i = Math.round((x + this.width / 2) / c), j = Math.round(y / c); return m[Math.min(ny - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))]; }
+  /** A made-up hill rather than a named run. */
+  get made() { return !this.real; }
   world2real(x: number, y: number) { return place(this.start, this.bearing, x, y); }
   /** Height of the land at a point given in the hill's own axes. */
   height(x: number, y: number) {

@@ -250,3 +250,11 @@ kbd { font: 600 14px/1 var(--text); border: 1px solid var(--line); border-bottom
 @media (pointer: coarse) { .touch { display: flex; } .hud .read { bottom: 74px; } }
 [data-mode='ride'] .side.left { overflow-y: auto; }
 .view:focus-visible { outline: none; }
+.tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.tools-grid button { padding: 0 6px; font-size: 14px; }
+#app[data-mode='build'] .cams { display: none; }
+.left > div > details, .left > div > div > details { padding: 0 16px; }
+.hint { position: absolute; left: 12px; bottom: 12px; background: rgb(10 20 17 / .8); padding: 8px 12px; border-radius: 5px; max-width: 80%; }
+.hint .note { color: #f3f7f4; }
+dialog.wide { width: min(860px, 96vw); }
+.file { border: 1px solid var(--line); border-radius: 5px; padding: 8px; width: 100%; }

@@ -7,7 +7,7 @@ import { ANGLES, Rig, type Angle } from './scene/cameras';
 import { Stage } from './scene/stage';
 import { World, type Quality, type Weather } from './scene/world';
 import { Solver } from './solver';
-import { saveSettings, settings } from './store';
+import { saveSettings, settings, type Challenge } from './store';
 import { BodyPanel } from './ui/body';
 import { onTheme } from './ui/charts';
 import { ICON, button, choice, fill, h, select, sign, svg } from './ui/dom';
@@ -26,7 +26,7 @@ export interface Mode {
 export const WEATHER: [Weather, string][] = [['sun', 'Sunny'], ['late', 'Late light'], ['flat', 'Flat light'], ['storm', 'Snowing']];
 
 export class App {
-  world!: World; stage!: Stage; engine!: Engine; solver = new Solver(); body = new BodyPanel(); rig!: Rig; layout!: Layout; hill!: Hill; level = 'black'; about = '';
+  world!: World; stage!: Stage; engine!: Engine; solver = new Solver(); body = new BodyPanel(); rig!: Rig; layout!: Layout; hill!: Hill; level = 'black'; /** Set when the slope came with one. */ challenge?: Challenge;
   readonly view = h('main', { class: 'view', tabIndex: -1 }); readonly over = h('div', { class: 'over' }); private canvas = h('canvas', { 'aria-label': 'The ski slope' }); private left = h('aside', { class: 'side left', 'aria-label': 'Coaching' }); private right = h('aside', { class: 'side right', 'aria-label': 'Body' }); private bar = h('div', { class: 'bar-low' }); private busyBar = h('div', { class: 'busy', hidden: true }, h('i'), h('span'));
   private chip = h('button', { class: 'place', type: 'button', title: 'Choose a slope' }); private nav = h('nav', { 'aria-label': 'What to do' }); private tabs = h('div', { class: 'tabs' }); private cams; private weatherPick: HTMLSelectElement;
   modes: Mode[] = []; mode!: Mode; /** The camera was moved by hand; modes clear this once they have followed. */ turned = false; private wake = 0; private last = 0; private ratio = 1; private ceiling = 1; private slow: number[] = []; private fast = 0; private held = false; private building: Promise<void> = Promise.resolve();

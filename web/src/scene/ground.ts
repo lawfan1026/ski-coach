@@ -87,7 +87,7 @@ export const noises = () => (shared ??= { noise: surfaceNoise(), white: whiteNoi
 
 /** Settings of the snow surface, shared by the hill and the land around it. */
 export function snowUniforms() {
-  return { hard: T.uniform(0.5), powder: T.uniform(0), crud: T.uniform(0), groomed: T.uniform(1), bumps: T.uniform(0), depth: T.uniform(0.05), wet: T.uniform(0), skied: T.uniform(0) };
+  return { hard: T.uniform(0.5), powder: T.uniform(0), crud: T.uniform(0), groomed: T.uniform(1), bumps: T.uniform(0), depth: T.uniform(0.05), wet: T.uniform(0), skied: T.uniform(0), grid: T.uniform(0) };
 }
 type SnowU = ReturnType<typeof snowUniforms>;
 
@@ -123,6 +123,9 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   const swath = T.smoothstep(0.49, 0.51, T.fract(xy.x.div(11.2))).sub(0.5).mul(0.016).mul(s.groomed);
   let albedo = T.mix(T.vec3(0.905, 0.925, 0.955), T.vec3(0.62, 0.76, 0.86), ice.mul(0.75)).mul(T.mix(0.955, 1.02, fine.b.mul(0.5).add(mid.b.mul(0.5)))).add(swath);
   albedo = albedo.mul(T.mix(1, 0.93, old.b.max(older.b.mul(0.6)).mul(worn))).mul(T.mix(T.vec3(1), T.vec3(0.70, 0.82, 0.97), deep.add(low))).mul(T.mix(1, 1.03, lump));
+  // A net of 2 m squares, heavier every 10 m, shows the shape of the snow while building.
+  const net = (step: number, wide: number) => { const q = xy.div(step), d = T.fract(q.add(0.5)).sub(0.5).abs().div(T.fwidth(q).mul(wide)); return T.clamp(T.float(1).sub(d.x.min(d.y)), 0, 1).mul(T.smoothstep(0.5, 0.15, T.fwidth(q.x).max(T.fwidth(q.y)))); };
+  albedo = albedo.mul(T.mix(T.vec3(1), T.vec3(0.42, 0.55, 0.72), net(2, 1.2).mul(0.42).max(net(10, 1.8).mul(0.8)).mul(s.grid)));
   m.colorNode = albedo;
   m.roughnessNode = T.clamp(T.mix(T.float(0.82), T.mix(0.42, 0.20, grain.b), ice).sub(polish.mul(0.16).mul(s.hard)).sub(s.wet.mul(0.25)), 0.12, 1);
   m.metalnessNode = T.float(0);
@@ -138,12 +141,15 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   return m;
 }
 
+/** Rows of the grid in one strip of the broad mesh. */
+const ROWS = 64;
+
 export class Ground {
   group = new THREE.Group();
   tracks: Tracks[] = [];
   snow = snowUniforms();
   /** Height above the hill's own flat plane, slope, and height above the smoothed hill. */
-  private map: THREE.DataTexture;
+  private map: THREE.DataTexture; private cell: number; private mean: Float32Array; private strips: THREE.BufferGeometry[] = [];
   private spot = [T.uniform(new THREE.Vector2()), T.uniform(new THREE.Vector2())];
   private half: number; private fineness: number;
   readonly width: number; readonly length: number; readonly slope: number; readonly top: number;
@@ -151,34 +157,42 @@ export class Ground {
   constructor(private world: World, e: Engine, public spec: Num) {
     const nx = e.nx, ny = e.ny, cell = e.info.cell, h = e.heights(), mean = e.mean(), W = (this.width = (nx - 1) * cell), L = (this.length = (ny - 1) * cell);
     this.top = h[nx >> 1]; this.slope = (h[(ny - 1) * nx + (nx >> 1)] - this.top) / L;
-    const px = new Uint16Array(nx * ny * 4), F = THREE.DataUtils.toHalfFloat;
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, l = h[k - (i ? 1 : 0)], r = h[k + (i < nx - 1 ? 1 : 0)], u = h[k - (j ? nx : 0)], d = h[k + (j < ny - 1 ? nx : 0)];
-      px[4 * k] = F(h[k] - this.top - this.slope * j * cell);
-      px[4 * k + 1] = F((r - l) / (cell * ((i ? 1 : 0) + (i < nx - 1 ? 1 : 0)))); px[4 * k + 2] = F((d - u) / (cell * ((j ? 1 : 0) + (j < ny - 1 ? 1 : 0))));
-      px[4 * k + 3] = F(h[k] - mean[k]);
-    }
-    this.map = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat, THREE.HalfFloatType); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; this.map.needsUpdate = true;
+    this.map = new THREE.DataTexture(new Uint16Array(nx * ny * 4), nx, ny, THREE.RGBAFormat, THREE.HalfFloatType); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; this.cell = cell; this.mean = mean; this.chart(h, 0, nx - 1, 0, ny - 1);
     const s = this.snow, moguls = Math.min(1, spec.mogulHeight * 2), bumpy = moguls > 0 || spec.jump > 0 || spec.rollerHeight > 0;
     s.hard.value = spec.hardness; s.powder.value = spec.powder; s.crud.value = Math.max(spec.crud, Math.min(0.5, spec.roughness * 4)); s.bumps.value = moguls; s.wet.value = spec.wet; s.skied.value = spec.powder > 0.08 ? 0 : spec.treeSpacing > 0 ? 0.6 : 0.45 + spec.crud * 0.6;
     s.groomed.value = Math.max(0, 1 - spec.powder * 14 - spec.crud * 3 - moguls * 4 - spec.roughness * 8 - (spec.treeSpacing > 0 ? 1 : 0) - Math.max(0, spec.hardness - 0.8) * 3);
     s.depth.value = 0.018 + 0.08 * (1 - spec.hardness) ** 2 + 0.55 * spec.powder + 0.05 * spec.crud;
     // Broad mesh in strips, so what is off screen is skipped.
-    const rows = 64;
     this.half = world.quality === 'high' ? 7 : 5;
     for (let v = 0; v < 2; v++) this.tracks.push(new Tracks(W, L));
     const mats = [0, 1].map((v) => this.material(v, false)), fine = [0, 1].map((v) => this.material(v, true));
-    for (let j0 = 0; j0 < ny - 1; j0 += rows) {
-      const n = Math.min(rows, ny - 1 - j0), P = new Float32Array(nx * (n + 1) * 3), I = new Uint32Array((nx - 1) * n * 6);
+    for (let j0 = 0; j0 < ny - 1; j0 += ROWS) {
+      const n = Math.min(ROWS, ny - 1 - j0), P = new Float32Array(nx * (n + 1) * 3), I = new Uint32Array((nx - 1) * n * 6);
       for (let j = 0; j <= n; j++) for (let i = 0; i < nx; i++) P.set([e.info.x0 + i * cell, h[(j0 + j) * nx + i], -(j0 + j) * cell], (j * nx + i) * 3);
       let q = 0;
       for (let j = 0; j < n; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; I[q++] = a; I[q++] = b; I[q++] = c; I[q++] = b; I[q++] = d; I[q++] = c; }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); this.strips.push(g);
       mats.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = bumpy; this.group.add(o); });
     }
     // Close-up patch: fine enough for a ski to leave a trench.
     const N = (this.fineness = world.quality === 'high' ? 380 : world.quality === 'medium' ? 240 : 140), g = new THREE.PlaneGeometry(2, 2, N, N);
     fine.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = bumpy && world.quality !== 'low'; o.frustumCulled = false; this.group.add(o); });
+  }
+  /** Writes height, slope and relief for part of the grid. */
+  private chart(h: Float32Array, i0: number, i1: number, j0: number, j1: number) {
+    const nx = this.map.image.width as number, ny = this.map.image.height as number, px = this.map.image.data as unknown as Uint16Array, F = THREE.DataUtils.toHalfFloat, cell = this.cell;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * nx + i, l = h[k - (i ? 1 : 0)], r = h[k + (i < nx - 1 ? 1 : 0)], u = h[k - (j ? nx : 0)], d = h[k + (j < ny - 1 ? nx : 0)];
+      px[4 * k] = F(h[k] - this.top - this.slope * j * cell);
+      px[4 * k + 1] = F((r - l) / (cell * ((i ? 1 : 0) + (i < nx - 1 ? 1 : 0)))); px[4 * k + 2] = F((d - u) / (cell * ((j ? 1 : 0) + (j < ny - 1 ? 1 : 0))));
+      px[4 * k + 3] = F(h[k] - this.mean[k]);
+    }
+    this.map.needsUpdate = true;
+  }
+  /** Shows edited heights at once, for the part of the grid that changed. */
+  reshape(h: Float32Array, i0: number, i1: number, j0: number, j1: number) {
+    const nx = this.map.image.width as number, ny = this.map.image.height as number; this.chart(h, Math.max(0, i0 - 1), Math.min(nx - 1, i1 + 1), Math.max(0, j0 - 1), Math.min(ny - 1, j1 + 1));
+    this.strips.forEach((g, s) => { const p = g.getAttribute('position') as THREE.BufferAttribute, from = s * ROWS, n = p.count / nx; if (from > j1 || from + n <= j0) return; for (let j = Math.max(0, j0 - from); j < Math.min(n, j1 - from + 1); j++) for (let i = i0; i <= i1; i++) p.setY(j * nx + i, h[(from + j) * nx + i]); p.needsUpdate = true; g.computeBoundingSphere(); });
   }
   private uv(xy: any) { return T.vec2(xy.x.add(this.width / 2).div(this.width).mul(1 - 1 / this.map.image.width).add(0.5 / this.map.image.width), xy.y.div(this.length).mul(1 - 1 / this.map.image.height).add(0.5 / this.map.image.height)); }
   private material(v: number, patch: boolean) {
