@@ -29,7 +29,7 @@ Open the address it prints. Chrome or Edge draw it best. `npm install` also down
 
 `npm run build` writes a finished site to `web/dist`. It uses only relative paths, so any static host will do.
 
-On a Windows laptop with two graphics chips the browser often picks the slow one. Open Settings, System, Display, Graphics, add your browser, choose Options, then High performance, and restart the browser.
+The picture always comes out at your screen's full resolution, or at 4K if you choose that in the settings, and F fills the screen with it. A slower chip draws part of each picture fresh and fills in the rest from the ones before. On a Windows laptop with two graphics chips the browser often picks the slow one. Open Settings, System, Display, Graphics, add your browser, choose Options, then High performance, and restart the browser.
 
 ### Your own size and skis
 

@@ -1,14 +1,15 @@
 // What the person has set, kept in the browser when it allows that.
 import { DEFAULT_BODY, DEFAULT_GEAR, type Hill, type Num } from './engine';
 import type { Quality, Weather } from './scene/world';
+import type { PictureSize } from './sharpness';
 
-export interface Settings { body: Num; gear: Num; pounds: boolean; spin: -1 | 1; box: -1 | 1; quality: Quality | 'auto'; stops: boolean; aids: { line: boolean; eyes: boolean; push: boolean } }
+export interface Settings { body: Num; gear: Num; pounds: boolean; spin: -1 | 1; box: -1 | 1; quality: Quality | 'auto'; size: PictureSize; told: boolean; stops: boolean; aids: { line: boolean; eyes: boolean; push: boolean } }
 export interface SavedHill { id: string; hill: Hill; weather?: Weather; challenge?: Challenge }
 export interface Challenge { topic: string; note: string; time?: number }
 
 // A profile.json next to this app's package.json sets your own size and skis. It stays out of the repository.
 const own = Object.values(import.meta.glob('../profile.json', { eager: true, import: 'default' }))[0] as Partial<Settings> | undefined;
-const base = (): Settings => ({ pounds: false, spin: -1, box: -1, quality: 'auto', stops: false, ...own, body: { ...DEFAULT_BODY, ...own?.body }, gear: { ...DEFAULT_GEAR, ...own?.gear }, aids: { line: true, eyes: false, push: false } });
+const base = (): Settings => ({ pounds: false, spin: -1, box: -1, quality: 'auto', size: 'auto', told: false, stops: false, ...own, body: { ...DEFAULT_BODY, ...own?.body }, gear: { ...DEFAULT_GEAR, ...own?.gear }, aids: { line: true, eyes: false, push: false } });
 
 function read<T>(key: string): T | null { try { const t = localStorage.getItem(`ski-coach.${key}`); return t ? JSON.parse(t, revive) : null; } catch { return null; } }
 function write(key: string, value: unknown) { try { localStorage.setItem(`ski-coach.${key}`, JSON.stringify(value, pack)); return true; } catch { return false; } }

@@ -1,11 +1,13 @@
 // Light, sky, weather, and the chain of effects that turns the scene into a picture.
 import * as THREE from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { LayeredShadow } from './shadows';
+import { sized } from './steps';
 import { T } from './tsl';
+import { upscale } from './upscale';
 
 export type Weather = 'sun' | 'late' | 'flat' | 'storm';
 export type Quality = 'high' | 'medium' | 'low';
@@ -31,6 +33,16 @@ export class World {
   sun = new THREE.DirectionalLight('#fff', 5);
   views = [new View(1), new View(2)];
   split = false;
+  /** Size of the canvas in real screen points, or more than that for a finer picture. */
+  width = 2; height = 2;
+  /** Share of that size, each way, at which the scene itself is drawn. The rest is filled in from the frames before. */
+  scale = 1;
+  /** Pictures given to the graphics card that it has not finished yet. */
+  waiting = 0;
+  /** Told when the card finishes a picture. Without WebGPU nobody is told. */
+  finished?: (at: number) => void;
+  /** How far one picture is stretched over the canvas: 1 for one, 2 for two side by side. */
+  private wide = T.uniform(1);
   quality: Quality = 'high';
   weather: Weather = 'sun';
   time = 0;
@@ -64,6 +76,8 @@ export class World {
     w.setWeather('sun');
     return w;
   }
+  /** Whether `finished` will be called. */
+  get timed() { return !!(this.renderer.backend as any).device?.queue; }
   get backend() { return (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
 
   private buildSky() {
@@ -112,15 +126,17 @@ export class World {
 
   setSplit(on: boolean) { if (on !== this.split) { this.split = on; this.build(); } }
 
+  /** Width of one picture. With an odd number of points the two share the middle column. */
+  private get half() { return this.split ? Math.ceil(this.width / 2) : this.width; }
+
   /** Rebuilds the effect chain for one picture or two side by side. */
   private build() {
     this.pipeline?.dispose();
     for (const p of this.passes) p.dispose?.();
     this.passes = [];
+    const full = (): [number, number] => [this.half, this.height], drawn = (): [number, number] => [Math.max(2, Math.round(this.half * this.scale)), Math.max(2, Math.round(this.height * this.scale))];
     const one = (view: View) => {
-      const half = this.split ? 2 : 1, q = this.quality, p = T.pass(this.scene, view.camera) as any;
-      const size = THREE.PassNode.prototype.setSize;
-      p.setSize = function (w: number, h: number) { size.call(this, Math.floor(w / half), h); };
+      const q = this.quality, p = T.pass(this.scene, view.camera) as any;
       const draw = THREE.PassNode.prototype.updateBefore, world = this;
       p.updateBefore = function (frame: any) { world.shadow.aim(view.focus, world.u.sunDir.value); draw.call(this, frame); };
       const outs = q === 'low' ? T.mrt({ output: T.output, velocity: T.velocity }) : T.mrt({ output: T.output, normal: T.packNormalToRGB(T.normalView), velocity: T.velocity });
@@ -129,38 +145,43 @@ export class World {
       p.setMRT(outs);
       const depth = p.getTextureNode('depth'), color = p.getTextureNode('output');
       let lit = color;
-      this.passes.push(p);
+      this.passes.push(sized(p, drawn));
       if (q !== 'low') {
         const n = p.getTextureNode('normal'); n.value.type = THREE.UnsignedByteType;
         const shade = ao(depth, T.sample((uv: any) => T.unpackRGBToNormal(n.sample(uv))), view.camera) as any;
         shade.resolutionScale = 0.5; shade.radius.value = 0.35; shade.useTemporalFiltering = true;
-        this.passes.push(shade);
-        lit = T.vec4(color.rgb.mul(T.mix(1, shade.getTextureNode().r, 0.75)), color.a);
+        this.passes.push(sized(shade, drawn));
+        lit = sized(T.convertToTexture(T.vec4(color.rgb.mul(T.mix(1, shade.getTextureNode().r, 0.75)), color.a)), drawn);
+        this.passes.push(lit);
       }
-      const steady = traa(lit, depth, p.getTextureNode('velocity'), view.camera) as any;
+      const steady = upscale(lit, depth, p.getTextureNode('velocity'), view.camera, full);
       this.passes.push(steady);
-      if (q === 'low') return steady;
-      const glow = bloom(steady, 0.10, 0.5, 7) as any;
-      this.passes.push(glow);
-      return steady.add(glow);
+      return steady.getTextureNode();
     };
-    let out;
+    let out: any;
     if (this.split) {
-      const a = T.convertToTexture(one(this.views[0])), b = T.convertToTexture(one(this.views[1])), uv = T.screenUV;
-      this.passes.push(a, b);
-      out = T.select(uv.x.lessThan(0.5), a.sample(T.vec2(uv.x.mul(2), uv.y)), b.sample(T.vec2(uv.x.mul(2).sub(1), uv.y)));
+      const a = one(this.views[0]), b = one(this.views[1]), uv = T.screenUV;
+      out = T.select(uv.x.lessThan(0.5), a.sample(T.vec2(uv.x.mul(this.wide), uv.y)), b.sample(T.vec2(uv.x.sub(1).mul(this.wide).add(1), uv.y)));
     } else out = one(this.views[0]);
-    const edge = T.screenUV.sub(0.5).length();
-    this.pipeline = new THREE.RenderPipeline(this.renderer, T.vec4(out.rgb.mul(T.mix(1, 0.86, T.smoothstep(0.45, 0.85, edge))), 1));
+    if (this.quality !== 'low') { const whole = T.convertToTexture(out), glow = bloom(whole, 0.10, 0.5, 7) as any; this.passes.push(whole, glow); out = whole.add(glow); }
+    const edge = T.screenUV.sub(0.5).length(), r = this.renderer;
+    const shown = T.convertToTexture(T.renderOutput(T.vec4(out.rgb.mul(T.mix(1, 0.86, T.smoothstep(0.45, 0.85, edge))), 1), r.toneMapping, r.outputColorSpace)), crisp = sharpen(shown, T.float(0.35)) as any;
+    this.passes.push(shown, crisp);
+    this.pipeline = new THREE.RenderPipeline(r, crisp); this.pipeline.outputColorTransform = false;
+    this.fit();
   }
 
-  resize(w: number, h: number, ratio: number) {
-    this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false);
-    for (const v of this.views) { v.camera.aspect = (this.split ? w / 2 : w) / h; v.camera.updateProjectionMatrix(); }
+  /** Takes the size of the canvas in points of the picture. */
+  resize(w: number, h: number) { this.width = w; this.height = h; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.fit(); }
+  private fit() {
+    this.wide.value = this.width / this.half;
+    for (const v of this.views) { v.camera.aspect = this.half / this.height; v.camera.updateProjectionMatrix(); }
   }
   render(dt: number) {
     this.time += dt; this.u.time.value = this.time;
     const at = this.views[0].camera.position; this.sky.position.copy(at); this.dome.position.copy(at);
     this.pipeline!.render();
+    const q = (this.renderer.backend as any).device?.queue as GPUQueue | undefined; if (!q) return;
+    this.waiting++; q.onSubmittedWorkDone().then(() => { this.waiting--; this.finished?.(performance.now()); }, () => { this.waiting--; });
   }
 }

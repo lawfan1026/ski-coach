@@ -18,7 +18,7 @@ export function svg(paths: string, size = 20, box = 24) { const s = document.cre
 const line = (d: string) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
 export const ICON = {
   play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>', pause: '<path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z" fill="currentColor"/>', gear: line('M4 7h9M17 7h3M4 17h3M11 17h9') + '<circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-  back: line('M14 6l-6 6 6 6'), next: line('M10 6l6 6-6 6'), close: line('M6 6l12 12M18 6L6 18'), search: '<circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/>' + line('M15.5 15.5L20 20'), help: line('M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-1 .5-1.4 1-1.4 2.2M12 17.6v.01'), more: line('M12 5v14M5 12h14'), wide: line('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
+  big: line('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'), back: line('M14 6l-6 6 6 6'), next: line('M10 6l6 6-6 6'), close: line('M6 6l12 12M18 6L6 18'), search: '<circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/>' + line('M15.5 15.5L20 20'), help: line('M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-1 .5-1.4 1-1.4 2.2M12 17.6v.01'), more: line('M12 5v14M5 12h14'), wide: line('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
 };
 /** Trail signs, as on any run map. */
 export function sign(level: string) {

@@ -55,8 +55,14 @@ a { color: var(--good); }
 .tag.bad { background: #b43408; left: 12px; }
 .tag.good { background: #0b5da8; right: 12px; }
 .tag.one { left: 12px; right: auto; }
+button.grow { position: absolute; right: 10px; bottom: 14px; background: rgb(10 20 17 / .62); color: #fff; border-color: transparent; }
+#app.big { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'view' 'bar'; background: var(--page); }
+#app.big > .top, #app.big > .side, #app.big > .tabs { display: none; }
+.slowcard { position: absolute; left: 50%; top: 62px; translate: -50% 0; z-index: 3; display: flex; align-items: center; gap: 8px; background: var(--page); color: var(--ink); border-radius: 6px; padding: 6px 6px 6px 14px; width: max-content; max-width: calc(100% - 20px); box-shadow: 0 4px 18px rgb(0 0 0 / .3); }
+.num { list-style: decimal; padding-left: 20px; display: grid; gap: 6px; }
+.switch { display: grid; gap: 10px; }
 .view .cut { position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; }
-.now { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: min(620px, 92%); padding: 10px 16px 12px; border-radius: 6px; background: rgb(10 20 17 / .84); color: #f3f7f4; pointer-events: none; text-align: center; }
+.now { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: min(620px, 100% - 116px); padding: 10px 16px 12px; border-radius: 6px; background: rgb(10 20 17 / .84); color: #f3f7f4; pointer-events: none; text-align: center; }
 .now b { font: 600 24px/1.1 var(--head); display: block; }
 .now span { font-size: 15px; }
 .now i { font-style: normal; color: #ffc46b; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; font-size: 14px; margin-top: 3px; }
