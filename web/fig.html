@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#12181a"><div id=a style="width:1200px;height:520px"></div>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { Engine, DEFAULT_BODY, DEFAULT_GEAR } from '/src/engine.ts';
+import { Figure } from '/src/ui/figure.ts';
+const e = await Engine.create(), f = await Figure.create(); document.getElementById('a').append(f.canvas); f.canvas.style.cssText='width:100%;height:100%';
+f.panes = [{yaw:0,layers:'all'},{yaw:Math.PI,layers:'all'},{yaw:0,layers:'inner'},{yaw:Math.PI,layers:'inner'}];
+const TURN = new THREE.Matrix4().makeRotationX(-Math.PI/2); let run, key='';
+window.shot = async (o) => {
+  const k = JSON.stringify([o.spec,o.goal]); if (k!==key) { key=k; e.setHill({name:'t',spec:o.spec}); e.setSkier(DEFAULT_BODY, DEFAULT_GEAR); e.guess(0,o.goal); run = e.run(0,o.goal); }
+  const S=e.schema.stride, i=Math.round(o.t*120), b=Array.from({length:20},(_,j)=>{const k=i*S+e.boneAt+j*7,d=run.data;return new THREE.Matrix4().compose(new THREE.Vector3(d[k],d[k+1],d[k+2]),new THREE.Quaternion(d[k+3],d[k+4],d[k+5],d[k+6]),new THREE.Vector3(1,1,1)).premultiply(TURN)});
+  f.pose = o.up===false?'live':'chart'; f.chosen = o.chosen ?? -1; f.draw(b,1,run.effort,i*e.schema.effort,e.schema.muscles.length); return f.canvas.toDataURL('image/jpeg',.92).length>9 ? (()=>{const c=document.createElement('canvas');c.width=f.canvas.width;c.height=f.canvas.height;const g=c.getContext('2d');g.fillStyle='#12181a';g.fillRect(0,0,c.width,c.height);f.redraw();g.drawImage(f.canvas,0,0);return c.toDataURL('image/jpeg',.92)})() : '';
+};
+window.ready = true;
+</script>

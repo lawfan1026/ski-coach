@@ -7,6 +7,8 @@ export interface Hill {
   spec: Num;
   /** Heights of a real or photographed slope in metres, row 0 at the top. */
   heights?: { w: number; l: number; z: Float32Array };
+  /** Steepness of those heights as measured. Changing the pitch settings tips the ground from here. */
+  natural?: { pitch: number; pitch2: number };
   /** Hand edits on the engine's own grid, metres. */
   sculpt?: Float32Array;
   /** x, y, trunk radius, height for each tree. Generated from the spec when missing. */
@@ -21,9 +23,11 @@ export interface Goal { skill: Skill; pace: number; spin: number; boxTurn: numbe
 export interface Run {
   /** One row of `stride` numbers per frame, 120 frames a second. */
   data: Float32Array; frames: number; metrics: Num; crash: string; line: Float32Array; tech: Num;
+  /** One row of `schema.effort` numbers per frame: how hard every muscle works. See `Effort`. */
+  effort: Float32Array;
 }
 export interface Setup { hill: Hill; body: Num; gear: Num; goal: Goal }
-interface Schema { tech: string[]; body: string[]; gear: string[]; metrics: string[]; spec: string[]; frame: string[]; stride: number; bones: number; faults: { id: string; skills: number }[]; skeleton: Num }
+interface Schema { tech: string[]; body: string[]; gear: string[]; metrics: string[]; spec: string[]; frame: string[]; stride: number; bones: number; faults: { id: string; skills: number }[]; skeleton: Num; muscles: string[]; joints: string[]; effort: number }
 
 export const DEFAULT_SPEC: Num = {
   width: 40, length: 140, cell: 0.2, pitch: 20, pitch2: 20, sideTilt: 0, mogulHeight: 0, mogulSpacing: 3.6, mogulIrregular: 0.3, rollerHeight: 0, rollerLength: 14,
@@ -32,6 +36,15 @@ export const DEFAULT_SPEC: Num = {
 };
 export const DEFAULT_BODY: Num = { height: 1.78, mass: 80, gear: 9, strength: 1 };
 export const DEFAULT_GEAR: Num = { length: 1.72, radius: 15.5, tip: 0.1275, waist: 0.094, tail: 0.117, mass: 1.85, binding: 1.1 };
+
+/** Measured ground, tipped to the steepness the settings ask for. */
+function tipped(h: Hill, spec: Num) {
+  const { w, l, z } = h.heights!, n = h.natural ?? spec, tan = (d: number) => Math.tan((d * Math.PI) / 180), top = tan(spec.pitch) - tan(n.pitch), end = tan(spec.pitch2) - tan(n.pitch2), side = tan(spec.sideTilt);
+  if (!top && !end && !side) return z;
+  const out = z.slice(), dx = spec.width / (w - 1), dy = spec.length / (l - 1);
+  for (let j = 0, drop = 0; j < l; j++) { if (j) drop += (top + ((end - top) * (j - 0.5)) / (l - 1)) * dy; for (let i = 0; i < w; i++) out[j * w + i] -= drop + side * (i * dx - spec.width / 2); }
+  return out;
+}
 
 let compiled: Promise<WebAssembly.Module> | undefined;
 /** The engine travels inside the script, so nothing extra has to load. */
@@ -77,7 +90,7 @@ export class Engine {
     this.doubles(this.schema.spec.map((n) => spec[n]), (p) => this.x.sk_spec(p));
     let again = false;
     this.f32(this.x.sk_sculpt(), this.nx * this.ny).fill(0);
-    if (h.heights) { this.floats(h.heights.z, (p) => this.x.sk_import(p, h.heights!.w, h.heights!.l)); again = true; }
+    if (h.heights) { this.floats(tipped(h, spec), (p) => this.x.sk_import(p, h.heights!.w, h.heights!.l)); again = true; }
     if (h.sculpt && h.sculpt.length === this.nx * this.ny) { this.f32(this.x.sk_sculpt(), h.sculpt.length).set(h.sculpt); again = true; }
     this.x.sk_rebuild();
     if (!again && h.sculpt === undefined && h.trees === undefined) return;
@@ -113,9 +126,11 @@ export class Engine {
     const frames = this.x.sk_run(slot, ...this.goal(g)) as number, n = this.x.sk_line_count(slot);
     return {
       frames, data: this.f32(this.x.sk_frames(slot), frames * this.schema.stride).slice(), metrics: this.named([...this.schema.metrics, 'turns', 'finished', 'crashed'], this.x.sk_metrics(slot)),
-      crash: this.text(this.x.sk_crash(slot)), line: this.f32(this.x.sk_line(slot), n * 2).slice(), tech: this.tech(slot),
+      crash: this.text(this.x.sk_crash(slot)), line: this.f32(this.x.sk_line(slot), n * 2).slice(), tech: this.tech(slot), effort: this.f32(this.x.sk_effort(slot), frames * this.schema.effort).slice(),
     };
   }
   liveStart(x: number, y: number, speed: number, heading: number, switchStance = false) { this.x.sk_live_start(x, y, speed, heading, switchStance ? 1 : 0); }
   liveStep(dt: number, steer: number, brake: number, crouch: number, pop: boolean, spin: number) { return this.f32(this.x.sk_live_step(dt, steer, brake, crouch, pop ? 1 : 0, spin), this.schema.stride); }
+  /** Muscle work at the moment of the last live step. */
+  liveEffort() { return this.f32(this.x.sk_live_effort(), this.schema.effort); }
 }

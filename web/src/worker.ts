@@ -24,6 +24,7 @@ scope.onmessage = async (m: MessageEvent<Ask>) => {
       for (const f of q.faults) e.applyFault(1, f.id, f.severity);
       wrong = e.run(1, q.setup.goal);
     }
-    scope.postMessage({ id: q.id, best, wrong, cost }, [best.data.buffer, best.line.buffer, ...(wrong ? [wrong.data.buffer, wrong.line.buffer] : [])]);
+    const parts = [best, wrong].flatMap((r) => (r ? [r.data.buffer, r.line.buffer, r.effort.buffer] : []));
+    scope.postMessage({ id: q.id, best, wrong, cost }, parts);
   } catch (err) { scope.postMessage({ id: q.id, error: String(err) }); }
 };

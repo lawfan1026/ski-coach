@@ -8,7 +8,8 @@ import { T } from './tsl';
 
 interface Pack { height: number; scale: number; count: number; parts: { name: string; start: number; count: number }[]; bones: { name: string; p: number[]; x: number[]; y: number[]; z: number[] }[]; position: string; normal: string; joints: string; weights: string; ao: string; index: string }
 export function bytes(b64: string) { const t = atob(b64), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; }
-export async function loadJson<K>(name: string): Promise<K> { const r = await fetch(new URL(`data/${name}`, document.baseURI)); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); }
+export const dataUrl = (name: string) => new URL(`data/${name}`, document.baseURI).href;
+export async function loadJson<K>(name: string): Promise<K> { const r = await fetch(dataUrl(name)); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); }
 
 export interface Colors { jacket: string; accent: string; pants: string; helmet: string; ski: string; lens: string }
 export const COLORS: Colors = { jacket: '#0d3b27', accent: '#3f8f30', pants: '#15171a', helmet: '#17191c', ski: '#2f8f3f', lens: '#d8792a' };

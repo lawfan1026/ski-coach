@@ -37,11 +37,16 @@ void Poser::plan(const Run& r) {
   int turn = -1;
   double prev = -9;
   for (size_t i = 0; i < r.frames.size(); i++) {
-    const Frame& f = r.frames[i];
-    if (f.turn == turn) continue;
+    const Frame& g = r.frames[i];
+    if (g.turn == turn) continue;
     bool first = turn < 0;
-    turn = f.turn;
-    if (first || !f.turnSide || f.t - prev < 0.28 || f.airTime > 0.3) continue;
+    turn = g.turn;
+    if (first || !g.turnSide) continue;
+    // The touch goes with the edge change, which comes a little after the track starts to bend.
+    size_t at = i;
+    while (at + 1 < r.frames.size() && r.frames[at].turn == turn && r.frames[at].t < g.t + 1.2 && r.frames[at].lean * g.turnSide < 0) at++;
+    const Frame& f = r.frames[at];
+    if (f.turnSide != g.turnSide || f.t - prev < 0.28 || f.airTime > 0.3) continue;
     // Touch down beside the front boot, on the inside of the new turn.
     Vec3 n = T.meanNormal(f.foot.x, f.foot.y), k = reject(f.travel, n).norm(), rt = k.cross(n).norm();
     double out = 0.42, fwd = 0.30 + 0.05 * clampd(f.speed - 4, 0, 5);

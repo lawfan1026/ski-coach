@@ -1,0 +1,106 @@
+// Plain names, jobs and feel for every muscle the engine reports.
+export type Group = 'Feet and shins' | 'Thighs' | 'Hips' | 'Core' | 'Back' | 'Shoulders and arms' | 'Neck';
+export interface Muscle {
+  name: string; latin: string; group: Group;
+  /** Lies under other muscles, or inside the trunk. */
+  deep?: boolean;
+  /** What it does on skis. */
+  job: string;
+  /** How to find it and switch it on. */
+  feel: string;
+}
+export const MUSCLES: Record<string, Muscle> = {
+  footArch: { name: 'Foot arch', latin: 'Short muscles of the foot', group: 'Feet and shins', job: 'Grips the insole so pressure stays under the ball of the foot and the big toe.', feel: 'Shorten your foot inside the boot without curling the toes.' },
+  shinFront: { name: 'Front of shin', latin: 'Tibialis anterior', group: 'Feet and shins', job: 'Lifts the toes toward the shin. That closes the ankle, pulls your body forward over the skis and presses the shin into the boot tongue.', feel: 'Lift your toes to the top of the boot. The hard strip beside your shin bone tightens.' },
+  toeLift: { name: 'Toe lifters', latin: 'Extensor digitorum and hallucis longus', group: 'Feet and shins', job: 'Help the front of the shin keep the ankle bent.', feel: 'Press the tops of your toes against the roof of the boot.' },
+  calfOuter: { name: 'Calf', latin: 'Gastrocnemius', group: 'Feet and shins', job: 'Pushes the ball of the foot down, and helps the hamstrings bend the knee.', feel: 'Push down through the ball of the foot, as on a gas pedal.' },
+  calfDeep: { name: 'Deep calf', latin: 'Soleus', group: 'Feet and shins', job: 'Holds the ankle firm while the knee is bent, which is nearly always on skis.', feel: 'With knees bent, press the ball of the foot down. It works low on the calf.' },
+  peroneals: { name: 'Outside of shin', latin: 'Fibularis longus and brevis', group: 'Feet and shins', job: 'Rolls the foot onto its big-toe edge, which sets the inside edge of the turning ski.', feel: 'Press down with the ball under the big toe and let the little toe lighten.' },
+  shinDeep: { name: 'Inside of shin', latin: 'Tibialis posterior and long toe flexors', group: 'Feet and shins', deep: true, job: 'Rolls the foot onto its little-toe edge, which tips the inside ski, and holds up the arch.', feel: 'Roll the inside foot onto its little toe before you turn.' },
+  rectusFemoris: { name: 'Front thigh, middle', latin: 'Rectus femoris', group: 'Thighs', job: 'Straightens the knee and lifts the thigh. It crosses both joints, so it burns when you ski low or sit back.', feel: 'Lift a straight leg while sitting. The front of the thigh stands out.' },
+  quadOuter: { name: 'Front thigh, outer', latin: 'Vastus lateralis', group: 'Thighs', job: 'Holds the bent knee against the push of the turn, and stretches the leg after a bump.', feel: 'Press the floor away through the whole foot.' },
+  quadInner: { name: 'Front thigh, inner', latin: 'Vastus medialis', group: 'Thighs', job: 'Holds the bent knee and keeps the kneecap tracking straight.', feel: 'Straighten the last bit of the knee. The teardrop above it hardens.' },
+  quadDeep: { name: 'Front thigh, deep', latin: 'Vastus intermedius', group: 'Thighs', deep: true, job: 'Works with the two beside it to hold and straighten the knee.', feel: 'You cannot pick it out alone. It fires whenever the other two do.' },
+  hamOuter: { name: 'Hamstrings, outer', latin: 'Biceps femoris', group: 'Thighs', job: 'Bends the knee and draws the feet back under the hips. Also slows the shin on landing.', feel: 'Pull your heels toward your seat. The cord outside the back of the knee tightens.' },
+  hamInner: { name: 'Hamstrings, inner', latin: 'Semitendinosus and semimembranosus', group: 'Thighs', job: 'Bends the knee and draws the feet back, which keeps you from ending up in the back seat.', feel: 'Slide both feet back under you. The cords inside the back of the knee tighten.' },
+  adductors: { name: 'Inner thigh', latin: 'Adductors', group: 'Thighs', job: 'Keeps the legs working as a pair and stops the skis drifting apart into a V.', feel: 'Squeeze a soft ball between your knees.' },
+  hipSide: { name: 'Front corner of hip', latin: 'Tensor fasciae latae and sartorius', group: 'Hips', job: 'Steers the thigh and helps lift the knee as you absorb.', feel: 'Lift the knee and turn it in. It tightens where a trouser pocket sits.' },
+  gluteMax: { name: 'Buttocks', latin: 'Gluteus maximus', group: 'Hips', job: 'The strongest push you have. Stretches the hips, carries the outside leg through the turn and powers the pop.', feel: 'Squeeze as if standing up from a low chair.' },
+  gluteMed: { name: 'Side of hip', latin: 'Gluteus medius and minimus', group: 'Hips', job: 'Keeps the pelvis level over the outside leg, so the hip can sit inside the turn.', feel: 'Stand on one leg. It hardens under your hand at the side of the hip.' },
+  hipFlexors: { name: 'Hip flexors', latin: 'Psoas and iliacus', group: 'Hips', deep: true, job: 'Lift the knees toward the chest to swallow a bump, and tuck the legs in the air.', feel: 'Lift your knee against your hand. It pulls deep in the crease of the hip.' },
+  hipRotators: { name: 'Hip rotators', latin: 'Piriformis and its neighbours', group: 'Hips', deep: true, job: 'Turn the thighs under a quiet upper body. This is where steering should come from.', feel: 'Sit and swing your foot inward, then outward, without moving the pelvis.' },
+  pelvicFloor: { name: 'Pelvic floor', latin: 'Levator ani', group: 'Core', deep: true, job: 'The base of the brace. It holds the pressure in the belly from below.', feel: 'Lift gently from below, as if stopping the flow of urine, then breathe.' },
+  abs: { name: 'Abs', latin: 'Rectus abdominis', group: 'Core', job: 'Keeps the ribs down and the back from arching when the snow pushes up, and curls you forward over a bump.', feel: 'Draw your lowest ribs toward your belt.' },
+  obliqueOuter: { name: 'Side abs, outer', latin: 'External oblique', group: 'Core', job: 'Turns the chest against the hips and stops the trunk tipping into the hill.', feel: 'Bring one shoulder toward the opposite hip.' },
+  obliqueInner: { name: 'Side abs, inner', latin: 'Internal oblique', group: 'Core', deep: true, job: 'Winds and unwinds the trunk with its partner on the other side. The spring behind a spin.', feel: 'Turn your chest toward the side that is working.' },
+  deepCore: { name: 'Deep core', latin: 'Transversus abdominis', group: 'Core', deep: true, job: 'A belt around the belly. It tightens before the load arrives, so force passes from legs to body without the back folding.', feel: 'Brace as if someone is about to poke your stomach, while still breathing.' },
+  diaphragm: { name: 'Diaphragm', latin: 'Diaphragm', group: 'Core', deep: true, job: 'Presses down to firm up the trunk just before a ramp, a hit or a landing.', feel: 'Take a short breath low into the belly, then hold it lightly for the impact.' },
+  backExtensors: { name: 'Lower back', latin: 'Erector spinae', group: 'Back', job: 'Holds the trunk up against its own weight when you lean forward, more so when the load doubles.', feel: 'Hinge forward with a long flat back and hold.' },
+  deepBack: { name: 'Deep back', latin: 'Multifidus', group: 'Back', deep: true, job: 'Locks each vertebra to the next so the spine stays firm under quick changes of load.', feel: 'Grow taller without lifting the ribs.' },
+  sideBack: { name: 'Side of lower back', latin: 'Quadratus lumborum', group: 'Back', deep: true, job: 'Stops the trunk falling sideways, and bends it to the outside of the turn.', feel: 'Hitch one hip up toward the ribs.' },
+  lats: { name: 'Lats', latin: 'Latissimus dorsi', group: 'Back', job: 'Ties the arms to the trunk, steadies the pole plant and firms the lower back.', feel: 'Squeeze your elbows down toward your pockets.' },
+  pecs: { name: 'Chest', latin: 'Pectoralis major', group: 'Shoulders and arms', job: 'Keeps the hands in front and pulls the arms in to speed up a spin.', feel: 'Press your palms together in front of you.' },
+  serratus: { name: 'Side ribs', latin: 'Serratus anterior', group: 'Shoulders and arms', job: 'Reaches the hands forward and keeps the shoulder blades flat.', feel: 'Reach forward from the shoulder without bending.' },
+  midBack: { name: 'Between shoulder blades', latin: 'Rhomboids and middle trapezius', group: 'Back', job: 'Keeps the chest open and the upper back from rounding.', feel: 'Draw the shoulder blades toward each other.' },
+  traps: { name: 'Top of shoulders', latin: 'Upper trapezius', group: 'Shoulders and arms', job: 'Carries the arms. If it works hard, you are probably tense.', feel: 'Shrug, then let it go. Let it go is the aim.' },
+  deltFront: { name: 'Front of shoulder', latin: 'Anterior deltoid', group: 'Shoulders and arms', job: 'Holds the hands up in front, where you can see them.', feel: 'Raise your arms as if carrying a tray.' },
+  deltSide: { name: 'Side of shoulder', latin: 'Lateral deltoid', group: 'Shoulders and arms', job: 'Holds the arms away from the body for balance.', feel: 'Lift your elbows out to the sides.' },
+  deltBack: { name: 'Back of shoulder', latin: 'Posterior deltoid', group: 'Shoulders and arms', job: 'Takes the pull of the pole as you ski past the plant.', feel: 'Draw your elbow back.' },
+  rotatorCuff: { name: 'Rotator cuff', latin: 'Rotator cuff', group: 'Shoulders and arms', deep: true, job: 'Keeps the shoulder joint centred when the pole touches down.', feel: 'You will not feel it work. Keep your elbow a little bent.' },
+  biceps: { name: 'Front of upper arm', latin: 'Biceps and brachialis', group: 'Shoulders and arms', job: 'Keeps the elbows bent and the hands level.', feel: 'Hold a tray with bent elbows.' },
+  triceps: { name: 'Back of upper arm', latin: 'Triceps', group: 'Shoulders and arms', job: 'Steadies the elbow against the pole.', feel: 'Push the pole tip lightly into the snow.' },
+  grip: { name: 'Grip', latin: 'Finger flexors', group: 'Shoulders and arms', job: 'Holds the poles. Keep it light and swing the tip from the wrist.', feel: 'Hold a small bird, as the saying goes.' },
+  wristBack: { name: 'Back of forearm', latin: 'Wrist extensors', group: 'Shoulders and arms', job: 'Swings the pole tip forward for the plant.', feel: 'Cock the wrist up without moving the arm.' },
+  neckFront: { name: 'Front of neck', latin: 'Deep neck flexors and sternocleidomastoid', group: 'Neck', job: 'Stops the head whipping back, and turns it to lead a spin.', feel: 'Tuck your chin a little.' },
+  neckBack: { name: 'Back of neck', latin: 'Splenius and semispinalis', group: 'Neck', job: 'Holds the head up so your eyes stay on where you are going.', feel: 'Look up the run without lifting your chest.' },
+};
+export const LEVELS: [number, string][] = [[0.08, 'resting'], [0.25, 'light'], [0.5, 'working'], [0.75, 'hard'], [9, 'near its limit']];
+export const levelWord = (v: number) => LEVELS.find(([k]) => v < k)![1];
+export const GROUPS: Group[] = ['Feet and shins', 'Thighs', 'Hips', 'Core', 'Back', 'Shoulders and arms', 'Neck'];
+
+/** What a muscle is doing for you while it shortens, holds still, or gives way slowly. Each follows "Your ... ". */
+export const DOES: Record<string, [string, string, string]> = {
+  footArch: ['grips the insole', 'grips the insole', 'spreads the load under the foot'],
+  shinFront: ['lifts your toes toward the shin', 'keeps your toes up and your shin on the boot tongue', 'lets the foot press down slowly'],
+  toeLift: ['lift your toes', 'hold your toes up', 'let your toes down slowly'],
+  calfOuter: ['pushes the ball of the foot down', 'holds the heel and the knee', 'lets the shin come forward slowly'],
+  calfDeep: ['pushes the ski tips down', 'holds the ankle firm', 'lets the shin come forward slowly'],
+  peroneals: ['rolls the foot onto its big-toe edge', 'holds the big-toe edge', 'steadies the ankle'],
+  shinDeep: ['rolls the foot onto its little-toe edge', 'holds the arch up', 'steadies the ankle'],
+  rectusFemoris: ['lifts the thigh and straightens the knee', 'holds the bent knee', 'slows the bend of the knee'],
+  quadOuter: ['straightens the knee', 'holds the bent knee', 'slows the bend of the knee'],
+  quadInner: ['straightens the knee', 'holds the bent knee', 'slows the bend of the knee'],
+  quadDeep: ['straightens the knee', 'holds the bent knee', 'slows the bend of the knee'],
+  hamOuter: ['pull your heel up and back', 'keep the feet under your hips', 'slow the straightening leg'],
+  hamInner: ['pull your heel up and back', 'keep the feet under your hips', 'slow the straightening leg'],
+  adductors: ['draws the legs together', 'keeps the legs working as a pair', 'stops the feet drifting apart'],
+  hipSide: ['lifts the knee and turns it in', 'steadies the thigh', 'slows the thigh'],
+  gluteMax: ['pushes your hips up and forward', 'holds your hips over the outside foot', 'lets your hips down slowly'],
+  gluteMed: ['moves the hip inside the turn', 'keeps your pelvis level', 'slows the sideways drop of the hip'],
+  hipFlexors: ['lift your knees toward your chest', 'hold the thighs up', 'let the thighs down slowly'],
+  hipRotators: ['turn the thigh under your body', 'hold the thigh in line', 'slow the turn of the thigh'],
+  pelvicFloor: ['closes the brace from below', 'closes the brace from below', 'closes the brace from below'],
+  abs: ['curl your ribs toward your hips', 'keep your ribs down', 'stop your back arching'],
+  obliqueOuter: ['turn the chest', 'hold the chest still over turning legs', 'slow the twist of the trunk'],
+  obliqueInner: ['turn the chest', 'hold the chest still over turning legs', 'slow the twist of the trunk'],
+  deepCore: ['tightens the belt around your belly', 'keeps the belt around your belly tight', 'keeps the belt around your belly tight'],
+  diaphragm: ['presses down to firm the trunk', 'presses down to firm the trunk', 'presses down to firm the trunk'],
+  backExtensors: ['lifts your chest', 'holds your chest up', 'lets your chest fold forward slowly'],
+  deepBack: ['locks the spine', 'locks the spine', 'locks the spine'],
+  sideBack: ['bends the trunk toward the outside', 'stops the trunk tipping', 'slows the sideways bend'],
+  lats: ['draw the arms down', 'tie the arms to the back', 'steady the arms'],
+  pecs: ['bring the arms in', 'keep the hands in front', 'slow the arms'],
+  serratus: ['reach the hands forward', 'keep the hands forward', 'steady the shoulder blades'],
+  midBack: ['draw the shoulder blades together', 'hold the chest open', 'steady the shoulder blades'],
+  traps: ['lift the shoulders', 'carry the arms', 'carry the arms'],
+  deltFront: ['raises the arm', 'holds the hand up in front', 'lowers the arm'],
+  deltSide: ['lifts the elbow', 'holds the arm away from the body', 'lowers the arm'],
+  deltBack: ['draws the elbow back', 'takes the pull of the pole', 'slows the arm'],
+  rotatorCuff: ['steadies the shoulder joint', 'steadies the shoulder joint', 'steadies the shoulder joint'],
+  biceps: ['bends the elbow', 'holds the elbow bent', 'slows the elbow'],
+  triceps: ['pushes on the pole', 'steadies the elbow', 'slows the elbow'],
+  grip: ['closes the hand', 'holds the pole', 'holds the pole'],
+  wristBack: ['swings the pole tip forward', 'holds the wrist up', 'steadies the wrist'],
+  neckFront: ['pulls the head forward', 'stops the head whipping back', 'steadies the head'],
+  neckBack: ['lifts your eyes', 'holds your head up', 'steadies the head'],
+};

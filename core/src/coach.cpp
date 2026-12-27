@@ -50,6 +50,20 @@ RunOptions options(const Terrain& t, const Goal& g) {
   return o;
 }
 
+namespace {
+struct Range { double lo, hi; };
+// How far down the hill one turn may reach before it stops being that kind of turn, m.
+Range turnRange(Skill s) {
+  switch (s) {
+    case Skill::ShortTurns: return {5.5, 10.5};
+    case Skill::Powder: return {9, 19};
+    case Skill::Trees: return {4, 12};
+    case Skill::Switch: return {6, 20};
+    default: return {4, 50};
+  }
+}
+}  // namespace
+
 Technique guess(const Terrain& t, const Body& b, const SkiGear&, const Goal& g) {
   const TerrainSpec& s = t.spec;
   Technique q;
@@ -82,7 +96,7 @@ Technique guess(const Terrain& t, const Body& b, const SkiGear&, const Goal& g) 
       break;
     }
     case Skill::Powder:
-      q.speed = lerp(7.0, 11.0, p);
+      q.speed = lerp(6.2, 10.2, p);
       q.completion = 44; q.skid = 0.5; q.outside = 0.58; q.width = 0.24; q.stance = 0.84; q.unweight = 0.22; q.foreaft = 0.0;
       break;
     case Skill::Switch:
@@ -106,6 +120,9 @@ Technique guess(const Terrain& t, const Body& b, const SkiGear&, const Goal& g) 
     // For sine-shaped turns the tightest radius is length / (pi * angle).
     double cm = rad(q.completion), len = R * kPi * cm * 0.82;
     q.turn = clampd(len * (1 - 0.18 * cm * cm), g.skill == Skill::Carve ? 12.0 : 5.0, 48.0);
+    // Short and powder turns keep a beat instead: a turn every one to two seconds.
+    Range r = turnRange(g.skill);
+    q.turn = clampd(g.skill == Skill::ShortTurns ? q.speed * lerp(1.25, 1.65, std::max(steep * 0.6, ice)) : g.skill == Skill::Powder ? q.speed * 1.6 : q.turn, r.lo, r.hi);
   }
   double eye = q.speed * 1.2;
   q.look = clampd(1.2 + 2.0 * q.turn / std::max(4.0, eye * 2), 1.4, 2.6);
@@ -164,7 +181,7 @@ Search::Search(const Terrain& t, const Body& b, const SkiGear& g, const Goal& gl
     bool gates = gl.skill == Skill::Gates;
     knobs = {{&Q::speed, 2.6, 22, 0.8}, {&Q::completion, 26, 82, 6}, {&Q::foreaftLag, -0.10, 0.14, 0.035}, {&Q::skidMax, 25, 72, 8},
              {&Q::stance, 0.68, 0.94, 0.03}, {&Q::angulation, 4, 24, 4}, {&Q::skid, 0.05, 1.0, 0.15}};
-    if (!gates && gl.skill != Skill::Moguls) knobs.push_back({&Q::turn, 4, 50, 1.6});
+    if (!gates && gl.skill != Skill::Moguls) knobs.push_back({&Q::turn, turnRange(gl.skill).lo, turnRange(gl.skill).hi, 1.6});
     if (gl.skill == Skill::Moguls) { knobs.push_back({&Q::absorbLag, -0.08, 0.05, 0.02}); knobs.push_back({&Q::line, -0.2, 0.7, 0.15}); }
     total = 84;
   }

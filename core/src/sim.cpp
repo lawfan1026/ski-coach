@@ -438,6 +438,9 @@ Frame Sim::step(double dt, const Input* in) {
       if (boxed) {
         // On plastic any real edge angle catches or slides out.
         if (std::fabs(tech.boxEdge) > 5.5) { live.boxOff += h; if (live.boxOff > 0.12) crash("edge"); }
+        // Skis pointing partly along the box steer themselves off its side.
+        if (tech.boxTurn != 0) v += B * (1.5 * std::sin(2 * yaw) * h);
+        if (std::fabs(f.x) > T.spec.box.width / 2 + 0.02) crash("offside");
         if (std::fabs(tech.boxLean) > 9) { live.boxOff += h; if (live.boxOff > 0.25) crash(tech.boxLean < 0 ? "slipout" : "forward"); }
       }
       legForceAvg = approach(legForceAvg, F / (mass * kG), 0.28, h);
@@ -525,6 +528,10 @@ Frame Sim::step(double dt, const Input* in) {
     if (crashed) v = v * std::exp(-h * 1.5);
     // Far beyond the speed they meant to ski: control is gone.
     if (onLine && !tricks && v.len() > std::max(2.1 * tech.speed, tech.speed + 7.5)) crash("speed");
+    if (it == 0) for (const Tree& k : T.trees) if (std::fabs(k.y - p.y) < 1.2) {
+      double r = k.r + 0.22;
+      if (std::hypot(k.x - p.x, k.y - p.y) < r || std::hypot(k.x - f.x, k.y - f.y) < r) crash("tree");
+    }
     if (std::fabs(phi) > rad(63) && contact && t > 0.5) { leanOver += h; if (leanOver > 0.10) crash("lean"); } else leanOver = 0;
 
     if (it == n - 1) {

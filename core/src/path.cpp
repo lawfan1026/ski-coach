@@ -128,7 +128,9 @@ static std::vector<Vec2> search(const Terrain& t, const Technique& q, LineKind k
   double relief = t.spec.mogulHeight > 0.05 ? t.spec.mogulHeight : 0.35;
   for (int s = -1; s <= 1; s += 2)
     for (double x = -1.5; x <= 1.5; x += 0.5) layer[0].push_back({x, y0, 0.05 * std::fabs(x), s, -1});
-  const size_t beam = 48;
+  // Eyes far ahead can weigh several lines against each other; eyes on the ski tips see only the next gap.
+  const double turnsAhead = q.look * std::max(2.0, q.speed) / std::max(2.0, drop);
+  const size_t beam = turnsAhead > 1.1 ? 48 : turnsAhead > 0.6 ? 6 : 1;
   std::vector<Tree> near = t.trees;
   std::sort(near.begin(), near.end(), [](const Tree& a, const Tree& b) { return a.y < b.y; });
   while (true) {
@@ -143,6 +145,9 @@ static std::vector<Vec2> search(const Terrain& t, const Technique& q, LineKind k
           double dx = want * fx * L[i].side, dy = drop * fy, x = L[i].x + dx, y = L[i].y + dy;
           if (std::fabs(x) > lim) continue;
           double c = 0.9 * std::pow(fx - 1, 2) + 2.2 * std::pow(fy - 1, 2) + 0.0035 * x * x;
+          // Tighter than a skier can steer a pair of skis.
+          double bend = 0.5 * std::fabs(dx) * std::pow(kPi / dy, 2);
+          if (kind == LineKind::Trees) c += 30 * std::pow(std::max(0.0, bend - 0.42), 2);
           double prevR = 0;
           for (int k = 0; k <= 7; k++) {
             double u = k / 7.0, px = lerp(L[i].x, x, 0.5 - 0.5 * std::cos(kPi * u)), py = lerp(L[i].y, y, u);
