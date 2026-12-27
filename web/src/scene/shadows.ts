@@ -9,7 +9,8 @@ class Lamp extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THRE
 
 export class LayeredShadow extends (THREE as any).ShadowBaseNode {
   private lamps: Lamp[] = []; private nodes: any[] = [];
-  private mid = T.uniform(new THREE.Vector3()); private farMid = T.uniform(new THREE.Vector3(1e9, 0, 0)); private right = T.uniform(new THREE.Vector3(1, 0, 0)); private up = T.uniform(new THREE.Vector3(0, 1, 0));
+  /** What the sharp layers are centred on. */
+  mid = T.uniform(new THREE.Vector3()); private farMid = T.uniform(new THREE.Vector3(1e9, 0, 0)); private right = T.uniform(new THREE.Vector3(1, 0, 0)); private up = T.uniform(new THREE.Vector3(0, 1, 0));
   private at = new THREE.Vector3(1e9, 0, 0); private sun = new THREE.Vector3();
   constructor(light: THREE.DirectionalLight, private half: number[], sizes: number[]) {
     super(light);

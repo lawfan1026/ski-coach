@@ -98,14 +98,14 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   const soft = T.clamp(s.powder.mul(3).add(s.crud.mul(0.6)), 0, 1), big = n(23, 0.4), mid = n(6.1, 1.1), fine = n(1.35, 2.0), grain = n(0.24, 0.7);
   const un = (t: any) => t.rg.mul(2).sub(1), drift = un(T.texture(noise, xy.div(90)).level(5));
   // Wind and chop at each size, stronger where the snow is soft or cut up.
-  let slope = un(mid).mul(T.mix(0.16, 0.50, soft).add(s.crud.mul(0.80))).add(un(fine).mul(T.mix(0.20, 0.22, soft).add(s.crud.mul(1.0)).add(s.hard.mul(0.10)))).add(un(grain).mul(T.mix(0.20, 0.15, soft))).add(un(big).mul(s.crud.mul(0.45).add(s.powder.mul(0.9)).add(0.10)));
+  let slope = un(mid).mul(T.mix(0.07, 0.17, soft).add(s.crud.mul(0.24))).add(un(fine).mul(T.mix(0.07, 0.06, soft).add(s.crud.mul(0.24)).add(s.hard.mul(0.04)))).add(un(grain).mul(T.mix(0.08, 0.05, soft))).add(un(big).mul(s.crud.mul(0.26).add(s.powder.mul(0.5)).add(0.08)));
   // Lines left by everyone who skied here before; they are pressed smooth, so they also catch the light.
   const old = T.texture(lines, xy.add(drift.mul(3)).div(T.vec2(24, 48))), older = T.texture(lines, xy.sub(drift.mul(3)).mul(T.vec2(-1, 1)).div(T.vec2(29, 61)).add(0.37)), worn = s.skied.mul(T.smoothstep(0.25, 0.65, big.a.mul(0.6).add(0.25)));
-  slope = slope.add(old.rg.mul(2).sub(1).mul(2.6).add(older.rg.mul(2).sub(1).mul(1.9)).mul(worn));
+  slope = slope.add(old.rg.mul(2).sub(1).mul(1.25).add(older.rg.mul(2).sub(1).mul(0.9)).mul(worn));
   // Groomer ridges run down the hill; they fade before they would shimmer.
   const pitch = 0.05, w = T.fwidth(xy.x).div(pitch), lane = T.fract(xy.x.div(5.6).add(0.31)), seam = T.smoothstep(0.012, 0.0, lane.sub(0.5).abs());
   const ridge = T.cos(xy.x.div(pitch).mul(Math.PI * 2)).mul(T.smoothstep(0.55, 0.12, w)).mul(s.groomed).mul(T.mix(0.7, 1, mid.a)).mul(T.smoothstep(0.22, 0.05, relief.abs()));
-  slope = slope.add(T.vec2(ridge.mul(0.75).add(seam.mul(s.groomed).mul(0.25).mul(T.sign(lane.sub(0.5)))), 0));
+  slope = slope.add(T.vec2(ridge.mul(0.42).add(seam.mul(s.groomed).mul(0.25).mul(T.sign(lane.sub(0.5)))), 0));
   let cut: any = T.float(0), polish: any = T.float(0), lump: any = T.float(0);
   if (track) {
     const e = Tracks.SPAN / 2048 * 1.5, rough = un(grain).mul(0.012), p = xy.add(rough), t0 = track(p), hx = track(p.add(T.vec2(e, 0))), hy = track(p.add(T.vec2(0, e)));
@@ -119,7 +119,7 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   // Ice shows where snow has been scraped away: steep faces, troughs, and the path of skidding skis.
   const bare = T.smoothstep(0.35, 0.75, mid.b.mul(0.55).add(big.b.mul(0.35)).add(T.smoothstep(0.05, -0.25, relief).mul(s.bumps).mul(0.5)).add(polish.mul(0.25)));
   const ice = T.clamp(T.smoothstep(0.62, 1.0, s.hard).mul(T.mix(0.35, 1, bare)).add(s.hard.mul(s.bumps).mul(bare).mul(0.35)), 0, 1).mul(soft.oneMinus());
-  const deep = T.clamp(cut.mul(s.depth.mul(4).add(0.26)), 0, 0.6), low = T.smoothstep(0.02, -0.35, relief).mul(0.22);
+  const deep = T.clamp(cut.mul(s.depth.mul(4).add(0.26)), 0, 0.6), low = T.smoothstep(0.06, -0.30, relief).mul(T.mix(0.22, 0.5, s.bumps));
   const swath = T.smoothstep(0.49, 0.51, T.fract(xy.x.div(11.2))).sub(0.5).mul(0.016).mul(s.groomed);
   let albedo = T.mix(T.vec3(0.905, 0.925, 0.955), T.vec3(0.62, 0.76, 0.86), ice.mul(0.75)).mul(T.mix(0.955, 1.02, fine.b.mul(0.5).add(mid.b.mul(0.5)))).add(swath);
   albedo = albedo.mul(T.mix(1, 0.93, old.b.max(older.b.mul(0.6)).mul(worn))).mul(T.mix(T.vec3(1), T.vec3(0.70, 0.82, 0.97), deep.add(low))).mul(T.mix(1, 1.03, lump));
@@ -131,6 +131,8 @@ export function snowMaterial(world: World, s: SnowU, normalAt: any, track: null 
   m.metalnessNode = T.float(0);
   // Light travels a little way through snow, so shaded sides glow blue instead of going dark.
   const L = u.sunDir, wrap = T.clamp(N.dot(L).add(0.42).div(1.42), 0, 1).sub(T.clamp(N.dot(L), 0, 1)).max(0);
+  // Where light only grazes the snow, its flat triangles would shade each other in a saw-tooth. Ask for the shadow a little above the surface, but not under the skis.
+  if (world.shadow) m.receivedShadowPositionNode = T.positionWorld.add(T.normalize(base).mul(T.smoothstep(0.55, 0.12, base.dot(L)).mul(T.smoothstep(1.4, 3.2, T.positionWorld.sub(world.shadow.mid).length())).mul(0.13).add(0.004)));
   const V = T.normalize(T.cameraPosition.sub(T.positionWorld)), H = T.normalize(V.add(L)), dist = T.cameraPosition.sub(T.positionWorld).length();
   // Sparkle: a few crystals in each cell are tilted just right to flash.
   const flash = (cell: number, near: number, far: number) => { const q = T.texture(white, T.floor(xy.div(cell)).add(0.5).div(256)), f = T.normalize(q.xyz.sub(0.5).mul(vec(1.5)).add(N)); return T.pow(T.clamp(f.dot(H), 0, 1), 900).mul(T.step(0.90, q.w)).mul(T.smoothstep(near, near * 1.6, dist).mul(T.smoothstep(far, far * 0.6, dist))); };
@@ -164,6 +166,7 @@ export class Ground {
     s.depth.value = 0.018 + 0.08 * (1 - spec.hardness) ** 2 + 0.55 * spec.powder + 0.05 * spec.crud;
     // Broad mesh in strips, so what is off screen is skipped.
     this.half = world.quality === 'high' ? 7 : 5;
+    this.fineness = world.quality === 'high' ? 380 : world.quality === 'medium' ? 240 : 140;
     for (let v = 0; v < 2; v++) this.tracks.push(new Tracks(W, L));
     const mats = [0, 1].map((v) => this.material(v, false)), fine = [0, 1].map((v) => this.material(v, true));
     for (let j0 = 0; j0 < ny - 1; j0 += ROWS) {
@@ -175,7 +178,7 @@ export class Ground {
       mats.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = bumpy; this.group.add(o); });
     }
     // Close-up patch: fine enough for a ski to leave a trench.
-    const N = (this.fineness = world.quality === 'high' ? 380 : world.quality === 'medium' ? 240 : 140), g = new THREE.PlaneGeometry(2, 2, N, N);
+    const N = this.fineness, g = new THREE.PlaneGeometry(2, 2, N, N);
     fine.forEach((m, v) => { const o = new THREE.Mesh(g, m); o.layers.set(v + 1); o.receiveShadow = true; o.castShadow = bumpy && world.quality !== 'low'; o.frustumCulled = false; this.group.add(o); });
   }
   /** Writes height, slope and relief for part of the grid. */
@@ -204,7 +207,10 @@ export class Ground {
     const hill = T.vec2(T.positionWorld.x, T.positionWorld.z.negate()), map = T.texture(this.map, this.uv(hill));
     const m = snowMaterial(this.world, this.snow, T.normalize(T.vec3(map.g.negate(), 1, map.b)), trackAt, hill, map.a);
     if (patch) {
-      const at = this.spot[v].add(T.positionGeometry.xy.mul(half)), h = T.texture(this.map, this.uv(at)).level(0), k = trackAt(at), n = T.texture(noises().noise, at.div(1.35)).level(0).b.sub(0.5);
+      // The pushed-up edge is narrower than the gap between two points, so each point takes the average around it. Otherwise the edge turns into teeth.
+      const step = half / this.fineness;
+      const around = (xy: any) => { let sum: any = T.vec4(0); for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) sum = sum.add(trackAt(xy.add(T.vec2(i * step, j * step))).mul((2 - Math.abs(i)) * (2 - Math.abs(j)) / 16)); return sum; };
+      const at = this.spot[v].add(T.positionGeometry.xy.mul(half)), h = T.texture(this.map, this.uv(at)).level(0), k = around(at), n = T.texture(noises().noise, at.div(1.35)).level(0).b.sub(0.5);
       const press = k.g.mul(k.r.oneMinus()).mul(0.45).sub(k.r).mul(this.snow.depth), lumps = n.mul(this.snow.crud.mul(0.10));
       m.positionNode = placed(T.vec3(at.x, h.r.add(at.y.mul(this.slope)).add(this.top).add(press).add(lumps), at.y.negate()));
       m.maskNode = T.positionWorld.x.abs().lessThan(W / 2).and(hill.y.greaterThan(0)).and(hill.y.lessThan(L));

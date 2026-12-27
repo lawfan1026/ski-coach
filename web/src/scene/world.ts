@@ -12,8 +12,8 @@ export type Quality = 'high' | 'medium' | 'low';
 interface Look { sun: number; elevation: number; azimuth: number; color: string; sky: number; fog: number; fogColor: string; exposure: number; cover: number; grey: number; turbidity: number; rayleigh: number }
 /** Azimuth is measured from straight downhill, clockwise from above. */
 const LOOKS: Record<Weather, Look> = {
-  sun: { sun: 5.8, elevation: 26, azimuth: 80, color: '#fff1df', sky: 0.27, fog: 0.00006, fogColor: '#a9c4e0', exposure: 0.47, cover: 0.34, grey: 0, turbidity: 1.6, rayleigh: 1.1 },
-  late: { sun: 4.6, elevation: 11, azimuth: 74, color: '#ffd9ae', sky: 0.30, fog: 0.00012, fogColor: '#c9b6b4', exposure: 0.62, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
+  sun: { sun: 5.8, elevation: 26, azimuth: 80, color: '#fff1df', sky: 0.27, fog: 0.00006, fogColor: '#a9c4e0', exposure: 0.64, cover: 0.34, grey: 0, turbidity: 1.6, rayleigh: 1.1 },
+  late: { sun: 4.8, elevation: 14, azimuth: 74, color: '#ffe3c2', sky: 0.32, fog: 0.00012, fogColor: '#c9bcc0', exposure: 0.90, cover: 0.42, grey: 0.05, turbidity: 3.5, rayleigh: 1.9 },
   flat: { sun: 1.1, elevation: 34, azimuth: 70, color: '#eef3fa', sky: 0.95, fog: 0.0016, fogColor: '#c3ccd6', exposure: 0.92, cover: 1, grey: 1, turbidity: 8, rayleigh: 1 },
   storm: { sun: 0.7, elevation: 36, azimuth: 70, color: '#e8eef6', sky: 0.9, fog: 0.011, fogColor: '#b4bdc8', exposure: 0.95, cover: 1, grey: 1, turbidity: 10, rayleigh: 1 },
 };
@@ -95,7 +95,7 @@ export class World {
     // Downhill is -Z; azimuth turns toward +X, the skier's right.
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     this.u.sunDir.value.copy(dir);
-    this.sun.color.set(k.color); this.sun.intensity = k.sun;
+    this.sun.color.set(k.color); this.sun.intensity = k.sun; this.sun.position.copy(dir).multiplyScalar(100);
     this.u.sunLight.value.set(k.color).multiplyScalar(k.sun);
     this.u.fogDensity.value = k.fog; this.u.fogColor.value.set(k.fogColor); this.u.grey.value = k.grey;
     this.sky.sunPosition.value.copy(dir); this.sky.mieCoefficient.value = 0.005 * k.turbidity / 2; this.sky.rayleigh.value = k.rayleigh;
