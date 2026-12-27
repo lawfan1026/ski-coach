@@ -399,6 +399,14 @@ Effort Muscles::step(const Frame& f, const Pose& p, double dt) {
     double drop = std::max(0.0, f.foot.z - T.height(f.foot.x, f.foot.y)), fall = -(f.vel.z - f.vel.y * (T.height(f.foot.x, f.foot.y + 1) - T.height(f.foot.x, f.foot.y)));
     next.landing = fall > 0.2 ? drop / fall : 9;
     if (next.landing < 0.3) next.load = 1.5 + 0.35 * fall;
+  } else {
+    // The eyes read the snow ahead: where it curves up it is about to press the skier down.
+    const double d = 0.07;
+    auto rise = [&](double s) { double x1 = f.foot.x + f.vel.x * s, y1 = f.foot.y + f.vel.y * s; return 0.7 * T.meanHeight(x1, y1) + 0.3 * T.height(x1, y1); };
+    for (double s = 0.05; s < 0.50; s += 0.05) {
+      double g = 1 + (rise(s + d) - 2 * rise(s) + rise(s - d)) / (d * d) / kG;
+      next.load = std::max(next.load, std::min(4.0, g) * std::exp(-std::max(0.0, s - 0.12) / 0.16));
+    }
   }
   if (fresh) { shown = Effort(); warm.fill(0.05); }
   Effort e = solve(f, p, x, v, a, next);
