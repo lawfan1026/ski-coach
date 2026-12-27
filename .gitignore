@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.so
+.DS_Store
+# Your own ski clips stay on your computer.
+*.mp4
+*.mov
+*.insv
