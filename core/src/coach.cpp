@@ -152,7 +152,7 @@ double score(const Run& r, const Technique& q, const Goal& g, const Terrain& t, 
     return c;
   }
   c += 40 * std::pow(over(m.offLine, t.spec.treeSpacing > 0 ? 0.20 : 0.35), 2);
-  c += 60 * m.washout + 80 * m.jolt + 25 * (1 - m.contact) + 14 * m.backseat;
+  c += 60 * m.washout + 80 * m.jolt + 25 * (1 - m.contact) + 30 * m.backseat;
   c += 4 * std::pow(over(m.loadPeak, 2.6), 2) + 30 * over(m.gripPeak, 0.92) * (m.gripPeak < 3 ? 1 : 0);
   c += 90 * std::pow(over(-m.copBack, 0.10), 2) + 60 * std::pow(over(m.copFront, 0.16), 2);
   c += 200 * std::pow(over(b.minLeg() + 0.05, m.legMin), 2);

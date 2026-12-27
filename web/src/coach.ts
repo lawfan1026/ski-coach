@@ -1,7 +1,7 @@
 // Turns finished runs into coaching. Every number and every order of steps is read from the run on this
 // hill, so a steeper, bumpier or icier slope gives different advice.
 import type { Goal, Num, Run } from './engine';
-import { flight, Reader, slide, turns, typical, type Cycle } from './analysis';
+import { across, flight, Reader, slide, turns, typical, type Cycle } from './analysis';
 import { DOES, MUSCLES } from './text/muscles';
 import { PROBLEMS } from './text/problems';
 
@@ -143,7 +143,7 @@ export function plan(r: Reader, goal: Goal, spec: Num, body: Num): Fact[] {
   if (goal.skill === 'box') { add('box', 'Speed on the box', m.boxSpeed * 3.6, kmh(m.boxSpeed)); add('time', 'Time on the box', m.boxTime, `${m.boxTime.toFixed(1)} s`); add('width', 'Feet apart', q.width * 100, cm(q.width)); add('hop', 'Hop', spec.boxHop * 100, cm(spec.boxHop)); return out; }
   const c = typical(r), f = r.most(c.from, c.to, (k) => r.v('load', k)), t = (c.to - c.from) / 120, all = turns(r), first = all[0], last = all[all.length - 1], down = first ? (r.v('footY', last.to) - r.v('footY', first.from)) / all.length : q.turn;
   add('speed', 'Speed to hold', m.speedMean * 3.6, kmh(m.speedMean)); add('turn', 'A turn every', down, `${down.toFixed(down < 10 ? 1 : 0)} m`, `${t.toFixed(1)} seconds`);
-  add('finish', 'Finish across the hill', Math.abs(r.v('heading', c.to)) * D, deg(r.v('heading', c.to) * D)); add('look', 'Look ahead', q.look * m.speedMean, `${Math.round(q.look * m.speedMean)} m`, `${q.look.toFixed(1)} s, ${Math.max(1, Math.round(q.look / t))} turn${Math.round(q.look / t) > 1 ? 's' : ''}`);
+  const round = across(r); add('finish', 'Skis across the hill', round, deg(round)); add('look', 'Look ahead', q.look * m.speedMean, `${Math.round(q.look * m.speedMean)} m`, `${q.look.toFixed(1)} s, ${Math.max(1, Math.round(q.look / t))} turn${Math.round(q.look / t) > 1 ? 's' : ''}`);
   add('out', 'On the outside foot', r.v('outside', f) * 100, pct(r.v('outside', f))); add('edge', 'Most edge angle', m.edgePeak * (m.edgePeak < 3 ? D : 1), deg(m.edgePeak * (m.edgePeak < 3 ? D : 1)));
   add('legs', 'Legs lengthen by', m.legTravel * 100, cm(m.legTravel)); add('load', 'Hardest push', m.loadPeak, `${m.loadPeak.toFixed(1)} times weight`);
   if (spec.hardness > 0.7) add('grip', 'Edge hold in use', Math.min(1, m.gripPeak) * 100, pct(Math.min(1, m.gripPeak)));
@@ -159,6 +159,7 @@ export function compare(a: Reader, b: Reader, goal: Goal): Compare[] {
   add('Pressure under the foot', cop(a), cop(b), 0.025, where, 'from the middle of the foot');
   add('Front of thigh', work(a, ['quadOuter', 'quadInner', 'rectusFemoris']), work(b, ['quadOuter', 'quadInner', 'rectusFemoris']), 0.09, pct, 'average effort'); add('Lower back', work(a, ['backExtensors', 'deepBack']), work(b, ['backExtensors', 'deepBack']), 0.12, pct, 'average effort');
   const air = goal.skill === 'jump' || goal.skill === 'spin';
+  add('Skis in a V', Math.abs(a.run.tech.toeIn), Math.abs(b.run.tech.toeIn), 4, (v) => (v < 1 ? 'side by side' : deg(v)), 'between the skis');
   if (air) {
     add('Time in the air', m.air, n.air, 0.08, (v) => `${v.toFixed(2)} s`, ''); add('Height above the lip', m.airHeight, n.airHeight, 0.1, (v) => cm(Math.max(0, v)), ''); add('Lands past the knuckle', m.landOver, n.landOver, 0.8, (v) => (v < 0 ? `${(-v).toFixed(1)} m short` : `${v.toFixed(1)} m`), '');
     add('Landing feels like', m.landDrop, n.landDrop, 0.12, (v) => `${Math.round(v * 100)} cm drop`, ''); add('Hardest push on landing', m.landLoad, n.landLoad, 0.7, (v) => `${v.toFixed(1)} × weight`, ''); add('Speed at the lip', m.lipSpeed, n.lipSpeed, 0.5, kmh, ''); add('Feet apart', a.run.tech.width, b.run.tech.width, 0.08, cm, 'on landing');
@@ -167,7 +168,7 @@ export function compare(a: Reader, b: Reader, goal: Goal): Compare[] {
     add('Turned on the box', Math.abs(yawOn(a)), Math.abs(yawOn(b)), 12, deg, 'square is 90°'); add('Edge on the box', a.run.tech.boxEdge, b.run.tech.boxEdge, 2, deg, 'flat is 0°'); add('Lean on the box', a.run.tech.boxLean, b.run.tech.boxLean, 3, (v) => (Math.abs(v) < 1 ? 'upright' : `${deg(v)} back`), ''); add('Time on the box', m.boxTime, n.boxTime, 0.2, (v) => `${v.toFixed(1)} s`, '');
   } else {
     add('Average speed', m.speedMean, n.speedMean, 0.7, kmh, ''); add('Top speed', m.speedMax, n.speedMax, 1.1, kmh, ''); add('On the outside foot', on(a), on(b), 0.08, pct, 'average'); add('Hardest push', m.loadPeak, n.loadPeak, 0.6, (v) => `${v.toFixed(1)} × weight`, ''); add('Skis on the snow', m.contact, n.contact, 0.05, pct, 'of the time');
-    if (m.legTravel < n.legTravel) add('Legs lengthen by', m.legTravel, n.legTravel, 0.05, cm, ''); if (goal.skill === 'moguls') add('Your body bobs up and down', bob(a), bob(b), 0.04, cm, ''); add('Skis slide sideways', m.slipMean, n.slipMean, 5, deg, 'on average'); add('Off the line by', m.offLine, n.offLine, 0.15, (v) => cm(v), 'at worst'); add('Time in the back seat', m.backseat, n.backseat, 0.08, pct, ''); if (m.gripPeak > 1.03 && m.gripPeak > n.gripPeak) add('Edge hold asked for', Math.min(3, m.gripPeak), Math.min(3, n.gripPeak), 0.12, pct, 'above 100% you slide'); add('Chest turned against the skis', count(a), count(b), 8, deg, 'at the end of a turn');
+    if (m.legTravel < n.legTravel) add('Legs lengthen by', m.legTravel, n.legTravel, 0.05, cm, ''); if (goal.skill === 'moguls') add('Your body bobs up and down', bob(a), bob(b), 0.04, cm, ''); add('Skis slide sideways', m.slipMean, n.slipMean, 5, deg, 'on average'); if (m.offLine > n.offLine) add('Off the line by', m.offLine, n.offLine, 0.15, (v) => cm(v), 'on average'); if (m.backseat > n.backseat) add('Time in the back seat', m.backseat, n.backseat, 0.08, pct, ''); add('Skis across the hill', across(a), across(b), 12, deg, 'at the end of a turn'); if (m.gripPeak > 1.03 && m.gripPeak > n.gripPeak) add('Edge hold asked for', Math.min(3, m.gripPeak), Math.min(3, n.gripPeak), 0.12, pct, 'above 100% you slide'); add('Chest turned against the skis', count(a), count(b), 8, deg, 'at the end of a turn');
   }
   return out.sort((p, q) => q.score - p.score).filter((o) => o.score > 0.35).slice(0, 5).map((o) => o.c);
 }

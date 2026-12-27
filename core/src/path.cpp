@@ -152,10 +152,14 @@ static std::vector<Vec2> search(const Terrain& t, const Technique& q, LineKind k
           for (int k = 0; k <= 7; k++) {
             double u = k / 7.0, px = lerp(L[i].x, x, 0.5 - 0.5 * std::cos(kPi * u)), py = lerp(L[i].y, y, u);
             double r = t.reliefAt(px, py) / relief;
-            if (k) c += 1.6 * (r - prevR) * (r - prevR);
+            if (k) c += (kind == LineKind::Bumps ? 0.2 : 1.6) * (r - prevR) * (r - prevR);
             prevR = r;
-            // At the apex the skis should be beside a bump at the chosen height, not on its top.
-            if (k == 7 && kind == LineKind::Bumps) c += 1.8 * std::pow(r - (q.line - 0.5) * 0.9, 2);
+            if (kind == LineKind::Bumps) {
+              // Skis point down the hill in the trough beside a bump, at the chosen height, and swap edges over the shoulder between two troughs.
+              const double trough = (q.line - 0.5) * 0.9;
+              if (k == 7) c += 1.8 * std::pow(r - trough, 2);
+              if (k == 3 || k == 4) c += 1.5 * std::pow(r - trough - 0.6, 2);
+            }
             for (auto it = std::lower_bound(near.begin(), near.end(), py - 2.5, [](const Tree& a, double v) { return a.y < v; }); it != near.end() && it->y < py + 2.5; ++it) {
               const Tree& tr = *it;
               double ddx = tr.x - px, ddy = tr.y - py;

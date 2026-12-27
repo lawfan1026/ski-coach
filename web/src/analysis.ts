@@ -39,6 +39,11 @@ export function typical(r: Reader): Cycle {
   const d = mid.map((c) => c.to - c.from).sort((a, b) => a - b)[mid.length >> 1], load = (c: Cycle) => r.v('load', r.most(c.from, c.to, (f) => r.v('load', f))), l = mid.map(load).sort((a, b) => a - b)[mid.length >> 1];
   return mid.map((c, i) => [Math.abs(c.to - c.from - d) / d + Math.abs(load(c) - l) * 0.4 + Math.abs(i / mid.length - 0.5) * 0.2, c] as const).sort((a, b) => a[0] - b[0])[0][1];
 }
+/** How far the skis themselves point across the hill in the last part of each turn, in degrees. Pivoted skis point further round than the skier travels. */
+export function across(r: Reader): number {
+  const all = turns(r).map((c) => { let most = 0; for (let f = c.from + ((c.to - c.from) >> 1); f <= c.to; f++) most = Math.max(most, c.side * (r.v('heading', f) + r.v('slip', f))); return (most * 180) / Math.PI; }).sort((a, b) => a - b);
+  return all.length ? all[all.length >> 1] : 0;
+}
 /** Longest time off the snow, or null. */
 export function flight(r: Reader): Cycle | null {
   let best: Cycle | null = null, from = -1; for (let f = 0; f < r.n; f++) { const up = r.v('contact', f) < 0.5; if (up && from < 0) from = f; if ((!up || f === r.n - 1) && from >= 0) { if (!best || f - from > best.to - best.from) best = { from, to: f, side: 0 }; from = -1; } }

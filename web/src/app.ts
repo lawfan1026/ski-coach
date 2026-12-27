@@ -77,7 +77,8 @@ export class App {
   setWeather(w: Weather) { this.world.setWeather(w); this.stage.setSnowfall(w === 'storm'); this.weatherPick.value = w; this.changed(); }
   async setSkier(quiet = false) { await this.stage.setSkiers(settings.body, settings.gear); this.engine.setSkier(settings.body, settings.gear); if (!quiet) { saveSettings(); await this.mode.hillChanged(); } this.changed(); }
   get total() { const g = settings.gear; return settings.body.mass + settings.body.gear + 2 * (g.mass + g.binding); }
-  get spec(): Num { return this.hill.spec; }
+  /** The slope as the coach reads it, with bumps shaped by hand or taken from a photo measured. */
+  get spec(): Num { return this.stage.spec; }
 
   busy(text = '', part = 0) { this.busyBar.hidden = !text; (this.busyBar.children[0] as HTMLElement).style.width = `${part * 100}%`; this.busyBar.children[1].textContent = text; }
   /** Asks for a few more pictures; still ones sharpen over several. */
