@@ -596,6 +596,7 @@ Run simulate(const Terrain& t, const Body& b, const SkiGear& g, const Technique&
   if (k == LineKind::Straight) settle = 0.1;
   int lastTurn = -1;
   std::vector<double> loads;
+  std::vector<double> reach;
   double legLo = 9, legHi = 0, kap = 0, kapN = 0;
   while (s.live.jolt < 1e9) {
     Frame f = s.step(dt, nullptr);
@@ -617,7 +618,7 @@ Run simulate(const Terrain& t, const Body& b, const SkiGear& g, const Technique&
       m.leanPeak = std::max(m.leanPeak, std::fabs(deg(f.lean)));
       m.gripPeak = std::max(m.gripPeak, f.load > 0.4 ? f.grip : 0);
       if (f.contact) { m.copBack = std::min(m.copBack, f.cop); m.copFront = std::max(m.copFront, f.cop); }
-      if (f.contact) { legLo = std::min(legLo, f.leg); legHi = std::max(legHi, f.leg); }
+      if (f.contact) { legLo = std::min(legLo, f.leg); legHi = std::max(legHi, f.leg); reach.push_back(f.leg); }
       if (f.turn != lastTurn && f.turnSide != 0) { m.turns++; lastTurn = f.turn; }
       if (f.turnSide) { kap += std::fabs(r.body.at(f.pathS).kappa) * w; kapN += w; }
     }
@@ -647,6 +648,11 @@ Run simulate(const Terrain& t, const Body& b, const SkiGear& g, const Technique&
   m.legMin = legLo;
   m.legMax = legHi;
   m.legTravel = std::max(0.0, legHi - legLo);
+  if (!t.spec.jump.on && !t.spec.box.on && reach.size() > 200) {
+    // What the legs do turn after turn; one odd moment does not count.
+    std::sort(reach.begin(), reach.end());
+    m.legTravel = reach[reach.size() * 95 / 100] - reach[reach.size() / 20];
+  }
   m.turnTime = m.turns ? tt / m.turns : 0;
   m.turnRadius = kapN > 0 && kap > 0 ? kapN / kap : 0;
   m.crashed = live.crashed;

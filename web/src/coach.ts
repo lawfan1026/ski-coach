@@ -183,6 +183,8 @@ export function shift(a: Reader, b: Reader): { more: Work[]; less: Work[] } {
   return { more: l.filter((o) => o.d > 0.025).slice(0, 3).map(w), less: l.filter((o) => o.d < -0.025).slice(-3).reverse().map(w) };
 }
 
+/** How far a value swings, leaving out the odd extreme. */
+function spread(r: Reader, name: string) { const v: number[] = []; for (let f = 120; f < r.n - 60; f += 2) v.push(r.v(name, f)); v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length * 0.95)] - v[Math.floor(v.length * 0.05)] : 0; }
 /** Why this hill asks for these numbers. */
 export function terrainNote(r: Reader, goal: Goal, spec: Num, info: Num): string {
   const m = r.run.metrics, q = r.run.tech, s: string[] = [];
@@ -191,7 +193,7 @@ export function terrainNote(r: Reader, goal: Goal, spec: Num, info: Num): string
   const slope = (spec.pitch + spec.pitch2) / 2, hold = info.hold;
   s.push(`On ${Math.round(slope)}° gravity adds about ${Math.round(Math.sin(slope / D) * 35)} km/h every second you point straight down.`);
   if (hold < 1.7) s.push(`This snow lets an edge hold ${hold.toFixed(1)} times what you press on it, so ${m.leanPeak > 3 ? Math.round(m.leanPeak) : Math.round(m.leanPeak * D)}° is about as far as you can lean before you slide.`);
-  if (spec.mogulHeight > 0.05) s.push(`Bumps of ${Math.round(spec.mogulHeight * 100)} cm ask your legs for ${cm(m.legTravel)} of movement, one every ${(spec.mogulSpacing / Math.max(1, m.speedMean)).toFixed(1)} seconds.${m.jolt > 0.02 ? ' That is close to all the leg you have, so go slower or around them.' : ''}`);
+  if (spec.mogulHeight > 0.05) s.push(`The bumps are ${Math.round(spec.mogulHeight * 100)} cm high. On this line your feet rise and fall ${cm(spread(r, 'bump'))} over them, one every ${(spec.mogulSpacing / Math.max(1, m.speedMean)).toFixed(1)} seconds, and between the bumps and the turning your legs change length by ${cm(m.legTravel)}.${m.jolt > 0.02 ? ' That is close to all the leg you have, so go slower or around them.' : ''}`);
   if (spec.powder > 0.08) s.push(`The skis ride ${Math.round(info.sink * 100)} cm down in the snow. It slows you by itself, so finish your turns less.`);
   if (spec.treeSpacing > 2) s.push(`With trees every ${spec.treeSpacing.toFixed(0)} m you pass one every ${(spec.treeSpacing / Math.max(1, m.speedMean)).toFixed(1)} seconds, and need ${Math.round((m.speedMean * m.speedMean) / (2 * 9.8 * 0.35) + m.speedMean * 0.5)} m to stop.`);
   if (spec.rollerHeight > 0.2) s.push(`Rollers of ${spec.rollerHeight.toFixed(1)} m would throw a stiff skier into the air above ${kmh(Math.sqrt((9.8 * spec.rollerLength * spec.rollerLength) / (2 * Math.PI * Math.PI * spec.rollerHeight)))}.`);

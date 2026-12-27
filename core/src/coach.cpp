@@ -193,6 +193,7 @@ double Search::run(const Technique& q) {
 }
 
 bool Search::step(int tries) {
+  using Q = Technique;
   if (cost > 1e17) cost = run(best) + 0.0;
   Technique first = guess(T, body, gear, goal);
   while (tries-- > 0) {
@@ -204,8 +205,13 @@ bool Search::step(int tries) {
     if (v != q.*(k.field)) {
       q.*(k.field) = v;
       double c = run(q);
-      // Stay near the pace that was asked for.
-      auto pull = [&](const Technique& w) { return goal.skill == Skill::Gates || T.spec.jump.on || T.spec.box.on ? 0.0 : 1.6 * std::pow(w.speed - first.speed, 2); };
+      // Stay near the pace that was asked for and near sound form, so a small change of the hill makes a small change in the skiing.
+      auto pull = [&](const Technique& w) {
+        if (T.spec.jump.on || T.spec.box.on) return 0.0;
+        auto far = [&](double Q::*f, double unit) { return std::pow((w.*f - first.*f) / unit, 2); };
+        double form = 1.2 * far(&Q::stance, 0.05) + 0.5 * far(&Q::completion, 8) + 0.25 * far(&Q::skidMax, 12) + 0.25 * far(&Q::angulation, 6) + 0.3 * far(&Q::line, 0.25);
+        return goal.skill == Skill::Gates ? form : form + 0.3 * far(&Q::turn, 2.5) + 1.6 * far(&Q::speed, 1);
+      };
       if (c + pull(q) < cost + pull(best) - 0.02) { best = q; cost = c; better = true; }
     }
     if (better) { misses = 0; continue; }
